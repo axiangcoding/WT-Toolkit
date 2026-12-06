@@ -16,6 +16,7 @@ This is a toolkit designed for War Thunder players to provide some useful featur
 - [x] User customised skin management
 - [x] User customised sight management
 - [x] GUI support for [wt_ext_cli](https://github.com/Warthunder-Open-Source-Foundation/wt_ext_cli) (requires wt_ext_cli v0.6.6 or newer)
+- [x] Multi-language support (English / 简体中文)
 - [x] In-app update
 
 ## Installation

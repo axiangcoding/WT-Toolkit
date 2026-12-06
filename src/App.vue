@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -9,13 +10,15 @@ import UpdateDialog from "./components/dialog/UpdateDialog.vue";
 import CommonSnackbar from "./components/snackbar/CommonSnackbar.vue";
 import { useSnackbar } from "./composables/useSnackbar";
 import { useUpdater } from "./composables/useUpdater";
+import { get_error_msg } from "./error_msg";
+import { AppSettings } from "./schema";
 
 const appVersion = ref("");
 const drawer = ref(false);
 const feedbackDialog = ref(false);
 
-const { t } = useI18n();
-const { snackbar } = useSnackbar();
+const { t, locale } = useI18n();
+const { snackbar, notify } = useSnackbar();
 const { checkForUpdate } = useUpdater();
 
 const homeList = computed(() => [
@@ -61,11 +64,31 @@ const githubUrl = "https://github.com/axiangcoding/WT-Toolkit";
 
 onMounted(async () => {
   appVersion.value = await getVersion();
+  try {
+    const cfg = await invoke<AppSettings>("get_app_config");
+    if (cfg.language) {
+      locale.value = cfg.language;
+    }
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
   await checkForUpdate();
 });
 
 async function jumpTo(url: string) {
   await openUrl(url);
+}
+
+async function switchLanguage(target: string) {
+  locale.value = target;
+  try {
+    await invoke("update_app_config", {
+      key: "language",
+      value: target,
+    });
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
 }
 </script>
 
@@ -94,6 +117,17 @@ async function jumpTo(url: string) {
         <v-btn prepend-icon="mdi-github" @click="jumpTo(githubUrl)">
           {{ t("app.follow") }}
         </v-btn>
+        <v-menu open-on-hover>
+          <template v-slot:activator="{ props }">
+            <v-btn v-bind="props" prepend-icon="mdi-translate">
+              {{ t("app.language") }}
+            </v-btn>
+          </template>
+          <v-list>
+            <v-list-item @click="switchLanguage('en_us')">English</v-list-item>
+            <v-list-item @click="switchLanguage('zh_cn')">简体中文</v-list-item>
+          </v-list>
+        </v-menu>
       </template>
     </v-app-bar>
 

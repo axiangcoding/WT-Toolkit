@@ -3,6 +3,7 @@
     "title": "WarThunder Toolkit",
     "follow": "View on GitHub",
     "report_bug": "Report Bug",
+    "language": "Language",
     "nav_drawer": {
       "sub_header": {
         "wt_tools": "Toolkit for WT",
@@ -337,6 +338,7 @@
     "10000": "Failed to get application settings",
     "10001": "Failed to save application settings",
     "10002": "Failed to get application log path",
+    "10003": "Invalid setting key",
     "20000": "Failed to auto-detect War Thunder game root directory",
     "20001": "Failed to auto-detect War Thunder game setting directory",
     "20002": "Failed to install user skin",

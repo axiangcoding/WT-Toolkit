@@ -31,7 +31,8 @@ Step-by-step checklists for the tasks that come up most often. The rules in
 1. Add the variant to `src-tauri/src/ret_code.rs` with a value in the right
    range (see [architecture.md](architecture.md)).
 2. Add `case <code>:` to `src/error_msg.ts`.
-3. Add `error.<code>` to `src/locales/en_us.json`.
+3. Add `error.<code>` to `src/locales/en_us.json` **and**
+   `src/locales/zh_cn.json`.
 4. `yarn verify`.
 
 ## Add a page
@@ -41,8 +42,9 @@ Step-by-step checklists for the tasks that come up most often. The rules in
 2. Register the route in `src/router.ts` (lazy `import()`).
 3. Add the navigation entry in `src/App.vue` (`homeList`, `wtTool` or
    `appInfo`).
-4. Add all strings to `src/locales/en_us.json`.
-5. Gate: `yarn tsc && yarn lint`, then `yarn tauri dev` and look at the page.
+4. Add all strings to both locale files under the same key path.
+5. Gate: `yarn tsc && yarn lint`, then `yarn tauri dev` and look at the page in
+   both languages.
 
 ## Add a wt_ext_cli command card
 
@@ -71,10 +73,13 @@ Step-by-step checklists for the tasks that come up most often. The rules in
 
 ## Change i18n text
 
-- The UI is English-only, so every string lives in `src/locales/en_us.json`.
+- Both `en_us.json` and `zh_cn.json` must keep the same key structure. A key
+  that exists in only one file silently falls back to English at runtime.
+- Content must be the same in both languages: the locales translate, they do not
+  add or remove items. Do not add anything that exists for only one language.
 - Placeholder names are part of the contract: `t("key", { version })` needs
-  `{version}` in the file.
-- Run `yarn lint` (Prettier formats JSON) and look at the page.
+  `{version}` in both files.
+- Run `yarn lint` (Prettier formats JSON) and check the page in both languages.
 
 ## Upgrade dependencies
 
@@ -109,6 +114,7 @@ Rust:
 ## Smoke-test checklist for UI changes
 
 - App starts, the version chip shows the expected version.
+- Language switch works and persists.
 - Settings: paths can be picked, saved, reopened.
 - Skins / sights: list, install from folder and from archive, delete.
 - wt_ext_cli page: version chip, tabs, execute with `--help`, output panel.

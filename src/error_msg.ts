@@ -2,7 +2,7 @@ import i18n from "./i18n";
 
 /**
  * Translate a numeric `RetCode` (see `src-tauri/src/ret_code.rs`) into a
- * message. Every code needs an `error.<code>` entry in `src/locales/en_us.json`.
+ * message. Every code needs an `error.<code>` entry in both locale files.
  */
 export function get_error_msg(error: any): string {
   console.error("error", error);
@@ -18,6 +18,8 @@ export function get_error_msg(error: any): string {
       return i18n.global.t("error.10001");
     case 10002:
       return i18n.global.t("error.10002");
+    case 10003:
+      return i18n.global.t("error.10003");
     case 20000:
       return i18n.global.t("error.20000");
     case 20001:

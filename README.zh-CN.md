@@ -16,6 +16,7 @@
 - [x] 用户自定义皮肤管理
 - [x] 用户自定义瞄准镜管理
 - [x] 为 [wt_ext_cli](https://github.com/Warthunder-Open-Source-Foundation/wt_ext_cli) 提供 GUI 支持（需要 wt_ext_cli v0.6.6 或更高版本）
+- [x] 多语言支持（English / 简体中文）
 - [x] 应用内更新
 
 ## 安装

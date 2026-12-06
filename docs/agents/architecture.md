@@ -46,7 +46,7 @@ plugin API.
   `read_config`, `write_config`, `wt_root_path`. A poisoned mutex or missing
   state becomes `RetCode::Error`; a blank `wt_root_path` becomes
   `RetCode::WtRootPathNotConfigured`. Commands never see the mutex.
-- `config.rs` owns `AppConfig` (three optional strings) and `config.json` in
+- `config.rs` owns `AppConfig` (four optional strings) and `config.json` in
   `app.path().app_config_dir()`. `configured_path()` trims the value and treats
   `None` and `""` alike, because the default config stores empty strings.
 
@@ -63,6 +63,7 @@ message (`src/error_msg.ts` → `error.<code>`).
 | ------------------------------- | -------------------- | ----------------- | ------------------------------------------------------------------ |
 | `get_app_config`                | –                    | `AppConfig`       | Clone of the managed config                                        |
 | `save_app_config`               | `config`             | `()`              | Writes the file, then the state                                    |
+| `update_app_config`             | `key`, `value`       | `()`              | Only `language` is accepted                                        |
 | `get_app_config_dir`            | –                    | `String`          | `app.path().app_config_dir()`                                      |
 | `get_app_log_dir`               | –                    | `String`          | `app.path().app_log_dir()`                                         |
 | `show_folder`                   | `path`               | `()`              | `explorer` / `xdg-open` / `open -R`                                |

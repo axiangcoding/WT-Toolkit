@@ -149,5 +149,5 @@ wt_ext_cli unpack_raw_blk -i out/aces.vromfs.bin_u/settings.blk --stdout --forma
 2. Update the builders, the tables above, the unit tests and
    `WT_EXT_CLI_MIN_VERSION`.
 3. Run the contract test with the new binary.
-4. Update the `wt_ext_cli.usage.content2` string in `en_us.json` if the minimum
+4. Update the `wt_ext_cli.usage.content2` string in both locales if the minimum
    version changed.
