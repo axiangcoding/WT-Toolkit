@@ -1,13 +1,9 @@
 {
   "app": {
     "title": "WarThunder Toolkit",
-    "follow": "Follow author on",
+    "follow": "View on GitHub",
     "report_bug": "Report Bug",
     "language": "Language",
-    "follow_links": {
-      "bilibili": "Bilibili",
-      "github": "GitHub"
-    },
     "nav_drawer": {
       "sub_header": {
         "wt_tools": "Toolkit for WT",
@@ -330,7 +326,8 @@
   },
   "bug_report": {
     "title": "Bug Report",
-    "tip1": "For global user, you can report bug on GitHub issue page. And for Chinese user, you can report bug on QQ group.",
+    "tip1": "Please report bugs on the GitHub issue page. Feedback is only accepted there.",
+    "open_github": "Open GitHub Issues",
     "confirm": "Confirm"
   },
   "updater": {

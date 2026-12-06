@@ -60,18 +60,7 @@ const appInfo = computed(() => [
   // },
 ]);
 
-const followLinks = computed(() => [
-  {
-    text: t("app.follow_links.bilibili"),
-    url: "https://space.bilibili.com/8696650",
-    icon: "mdi-television-classic",
-  },
-  {
-    text: t("app.follow_links.github"),
-    url: "https://github.com/axiangcoding/WT-Toolkit",
-    icon: "mdi-github",
-  },
-]);
+const githubUrl = "https://github.com/axiangcoding/WT-Toolkit";
 
 onMounted(async () => {
   appVersion.value = await getVersion();
@@ -125,26 +114,9 @@ async function switchLanguage(target: string) {
           {{ t("app.report_bug") }}
         </v-btn>
 
-        <v-menu open-on-hover>
-          <template v-slot:activator="{ props }">
-            <v-btn v-bind="props" prepend-icon="mdi-account-group">
-              {{ t("app.follow") }}
-            </v-btn>
-          </template>
-
-          <v-list>
-            <v-list-item
-              v-for="(item, index) in followLinks"
-              :key="index"
-              :value="index"
-              append-icon="mdi-open-in-new"
-              :prepend-icon="item.icon"
-              @click="jumpTo(item.url)"
-            >
-              {{ item.text }}
-            </v-list-item>
-          </v-list>
-        </v-menu>
+        <v-btn prepend-icon="mdi-github" @click="jumpTo(githubUrl)">
+          {{ t("app.follow") }}
+        </v-btn>
         <v-menu open-on-hover>
           <template v-slot:activator="{ props }">
             <v-btn v-bind="props" prepend-icon="mdi-translate">

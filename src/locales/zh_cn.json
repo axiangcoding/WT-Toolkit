@@ -1,13 +1,9 @@
 {
   "app": {
     "title": "战雷工具箱",
-    "follow": "关注作者",
+    "follow": "在 GitHub 上查看",
     "report_bug": "报告 BUG",
     "language": "选择语言",
-    "follow_links": {
-      "bilibili": "Bilibili",
-      "github": "GitHub"
-    },
     "nav_drawer": {
       "sub_header": {
         "wt_tools": "战雷工具集",
@@ -330,7 +326,8 @@
   },
   "bug_report": {
     "title": "报告 BUG",
-    "tip1": "对于大部分使用者，您可以在 GitHub 的 issue 页面上报告 BUG。对于国内使用者，您可以在 QQ 群上报告 BUG。",
+    "tip1": "请在 GitHub 的 issue 页面报告 BUG，仅接收 GitHub 上的反馈。",
+    "open_github": "打开 GitHub Issues",
     "confirm": "确认"
   },
   "updater": {

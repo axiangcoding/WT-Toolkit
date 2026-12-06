@@ -34,6 +34,7 @@ For version before v0.0.6, the change log is not available.
 - Upgraded the frontend to Vue 3.5, Vuetify 4, Vite 8, vue-i18n 11, vue-router 5 and TypeScript 6, and the Rust dependencies to their latest releases
 - The wt_ext_cli page now requires wt_ext_cli v0.6.6 or newer
 - `unpack_raw_blk` takes a single blk file and writes the result to a file chosen by the user
+- Removed the QQ group QR code and the Bilibili follow link; bug reports and project updates now go through GitHub only
 
 ### Fixed
 
