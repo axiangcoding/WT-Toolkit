@@ -22,8 +22,8 @@ WT-Toolkit is a desktop app for War Thunder players with two jobs:
    maintained by [Warthunder-Open-Source-Foundation](https://github.com/Warthunder-Open-Source-Foundation/wt_ext_cli).
 
 Stack: **Tauri 2** (Rust 2021) backend, **Vue 3 + Vuetify 4 + TypeScript**
-frontend, Vite 8, vue-i18n 11, vue-router 5, Vitest 5. The UI is bilingual
-(`en_us`, `zh_cn`). Package manager: **Yarn 1 (classic)** through Corepack.
+frontend, Vite 8, vue-i18n 11, vue-router 5, Vitest 5. The UI is English-only
+(`en_us`). Package manager: **Yarn 1 (classic)** through Corepack.
 
 ## 2. Commands
 
@@ -58,7 +58,7 @@ src/
   i18n.ts                      vue-i18n instance
   error_msg.ts                 RetCode number -> localized message
   schema.ts                    TypeScript mirrors of the Rust command payloads
-  locales/*.json               every UI string; the two files must stay in sync
+  locales/en_us.json           every UI string (the UI is English-only)
   pages/                       Home, WTSkins, WTSights, WTExtCli, Setting, About
   components/
     card/                      skin / sight / link / function cards
@@ -86,7 +86,7 @@ src-tauri/
   operation is a `#[tauri::command]` in `src-tauri/src/commands/`, called from
   the frontend with `invoke`.
 - Commands return `Result<T, RetCode>`. `RetCode` serializes to a number,
-  `src/error_msg.ts` maps it to `error.<code>` in the locale files.
+  `src/error_msg.ts` maps it to `error.<code>` in `src/locales/en_us.json`.
 - Plugin APIs (`@tauri-apps/plugin-dialog`, `-opener`, `-updater`, `-process`)
   are gated by `src-tauri/capabilities/default.json`. A call without a matching
   permission fails at runtime.
@@ -103,10 +103,12 @@ src-tauri/
    `Option` for anything that depends on user input, the file system or the
    external process. Return a `RetCode`. A panic aborts the IPC call and leaves
    the UI stuck in its loading state.
-2. **A new `RetCode` is a four-place change**: `ret_code.rs`, `error_msg.ts`,
-   `src/locales/en_us.json` and `src/locales/zh_cn.json` (`error.<code>`).
-3. **Every user-visible string goes through `t()`** and exists with the same key
-   path in both locale files. No hard-coded UI text.
+2. **A new `RetCode` is a three-place change**: `ret_code.rs`, `error_msg.ts`
+   and `src/locales/en_us.json` (`error.<code>`).
+3. **Every user-visible string goes through `t()`** and lives in
+   `src/locales/en_us.json`. No hard-coded UI text, and no Chinese text in the
+   app: the UI is English-only. Do not add a language switch or a second locale
+   unless asked.
 4. **Capabilities are least-privilege.** Add a permission only when a frontend
    call needs it, and keep `opener:allow-open-url` scoped to the URLs the app
    actually opens.
@@ -138,7 +140,7 @@ Short recipes; the full checklists are in [playbooks.md](docs/agents/playbooks.m
   `Result<_, RetCode>`, register it in `main.rs`, add the TS type to
   `src/schema.ts`, call it with `invoke<...>("name", { camelCaseArgs })`.
 - **Add a page**: create `src/pages/X.vue`, register the route in `router.ts`,
-  add a nav entry in `App.vue`, add every string to both locales.
+  add a nav entry in `App.vue`, add every string to `en_us.json`.
 - **Add a wt_ext_cli card**: add a builder to `src/utils/wt_ext_cli.ts` with
   unit tests, create the component using `CmdCard` and `useWtExtCli`, register
   the tab in `WTExtCli.vue`, add the strings, run the contract test.
@@ -152,8 +154,8 @@ Short recipes; the full checklists are in [playbooks.md](docs/agents/playbooks.m
 
 1. `yarn verify` passes: type-check (app + tests), Prettier, Vitest, `cargo fmt
 --check`, `cargo clippy -- -D warnings`, `cargo test`.
-2. UI change: `yarn tauri build` succeeds and the affected page was smoke-tested
-   in both languages - or the final report says plainly that it was not.
+2. UI change: `yarn tauri build` succeeds and the affected page was smoke-tested -
+   or the final report says plainly that it was not.
 3. wt_ext_cli argument change: the contract test was run against a real binary -
    or the final report says plainly that it was not.
 4. Permission or CSP change: the app starts and the affected API works.

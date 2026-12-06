@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 /// Error codes returned to the frontend by every `#[tauri::command]`.
 ///
 /// The numeric value is part of the IPC contract: when a new variant is added,
-/// `src/error_msg.ts` and both locale files (`error.<code>`) must be updated too.
+/// `src/error_msg.ts` and `src/locales/en_us.json` (`error.<code>`) must be
+/// updated too.
 #[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
 pub enum RetCode {
     /// Generic internal failure, for example a poisoned state mutex.
@@ -12,7 +13,6 @@ pub enum RetCode {
     GetAppSettingsFailed = 10000,
     SaveAppSettingsFailed = 10001,
     GetAppLogPathFailed = 10002,
-    InvalidSettingKey = 10003,
 
     AutoDetectedWtRootPathFailed = 20000,
     AutoDetectedWtSettingPathFailed = 20001,

@@ -35,6 +35,8 @@ For version before v0.0.6, the change log is not available.
 - The wt_ext_cli page now requires wt_ext_cli v0.6.6 or newer
 - `unpack_raw_blk` takes a single blk file and writes the result to a file chosen by the user
 - Removed the QQ group QR code and the Bilibili follow link; bug reports and project updates now go through GitHub only
+- Removed the WT Wiki (CN) quick link
+- The interface is now English-only: the language switch and the Chinese locale were removed, and the About page and window title were translated
 
 ### Fixed
 

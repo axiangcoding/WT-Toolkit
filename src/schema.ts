@@ -12,7 +12,6 @@ export interface AppSettings {
   wt_root_path: string;
   wt_setting_path: string;
   wt_ext_cli_path: string;
-  language: string;
 }
 
 /** Installed user skin, returned by the `get_user_skins` command. */
