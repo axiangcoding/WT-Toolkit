@@ -41,29 +41,27 @@ impl UserContentKind {
 
 #[tauri::command]
 pub fn auto_detected_wt_root_path() -> Result<String, RetCode> {
-    let paths_to_scan: Vec<PathBuf>;
-
-    if cfg!(target_os = "windows") {
-        paths_to_scan = vec![
+    let paths_to_scan: Vec<PathBuf> = if cfg!(target_os = "windows") {
+        vec![
             PathBuf::from("C:\\Program Files\\Steam\\steamapps\\common\\War Thunder"),
             PathBuf::from("D:\\Program Files\\Steam\\steamapps\\common\\War Thunder"),
             PathBuf::from("E:\\Program Files\\Steam\\steamapps\\common\\War Thunder"),
             PathBuf::from("F:\\Program Files\\Steam\\steamapps\\common\\War Thunder"),
             PathBuf::from("G:\\Program Files\\Steam\\steamapps\\common\\War Thunder"),
             PathBuf::from("H:\\Program Files\\Steam\\steamapps\\common\\War Thunder"),
-        ];
+        ]
     } else if cfg!(target_os = "linux") {
-        paths_to_scan = vec![
+        vec![
             PathBuf::from("/home/user/.local/share/Steam/steamapps/common/War Thunder"),
             PathBuf::from("/usr/local/share/Steam/steamapps/common/War Thunder"),
-        ];
+        ]
     } else if cfg!(target_os = "macos") {
-        paths_to_scan = vec![PathBuf::from(
+        vec![PathBuf::from(
             "/Users/user/Library/Application Support/Steam/steamapps/common/War Thunder",
-        )];
+        )]
     } else {
-        paths_to_scan = vec![];
-    }
+        vec![]
+    };
 
     for path in paths_to_scan {
         if check_is_folder_contains_wt_launcher(&path) {
