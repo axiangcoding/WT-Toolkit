@@ -152,6 +152,10 @@ function from `utils/wt_ext_cli.ts` and renders the shared `CmdCard` /
 
 - Configured under `plugins.updater` in `tauri.conf.json` (public key and the
   `latest.json` endpoint on GitHub Releases).
+- `bundle.createUpdaterArtifacts` is `"v1Compatible"` because Tauri 2 creates no
+  updater artifacts by default. The v1-compatible format lets installations
+  still on Tauri v1 (v0.1.x) update to this release. Switch it to `true` once
+  every user is on the v2 updater; the setting is removed in Tauri v3.
 - `useUpdater().checkForUpdate()` runs on startup in production builds only. A
   failed check is logged and ignored.
 - `UpdateDialog` shows the version and release notes; installing downloads,

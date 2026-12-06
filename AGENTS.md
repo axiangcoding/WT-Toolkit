@@ -177,7 +177,8 @@ Short recipes; the full checklists are in [playbooks.md](docs/agents/playbooks.m
 - Browser code has no Node types (`"types": []`). Only `*.test.ts` files, checked
   by `tsconfig.test.json`, may use Node APIs.
 - The update check is skipped in development (`import.meta.env.DEV`). Updater
-  artifacts are only produced when `TAURI_PRIVATE_KEY` is set.
+  artifacts require `bundle.createUpdaterArtifacts` (currently `"v1Compatible"`
+  for users still on Tauri v1) and `TAURI_PRIVATE_KEY` in the environment.
 - `unpack_raw_blk` must run with `--stdout`; its `--output_dir` mode is broken for
   the `BlkCompact` format. See [wt-ext-cli.md](docs/agents/wt-ext-cli.md).
 - The Rust toolchain must be MSVC on Windows; the WebView2 SDK is downloaded
