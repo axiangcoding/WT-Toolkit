@@ -14,6 +14,10 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # vue-tsc needs the TypeScript programmatic API, which TypeScript 7 does not ship yet.
+      - dependency-name: "typescript"
+        versions: [">=7"]
 
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
