@@ -18,6 +18,28 @@ For version before v0.0.6, the change log is not available.
 
 -->
 
+## [v0.2.0] - 2026-12-06
+
+### Added
+
+- In-app update dialog, replacing the Tauri v1 built-in updater dialog
+- Global options (`--log_level`, `--log_path`) on the wt_ext_cli page, plus a warning when the detected wt_ext_cli is older than v0.6.6
+- Support for the latest wt_ext_cli options: `--continue`, `--folder`, `--no_dump_nm`, `--skip_integrity_check`, `--nm`, `--dict`, the `BlkCompact` format and `vromf_version --format`
+- Unit tests and a wt_ext_cli contract test; `yarn verify` runs every check (type-check, lint, tests, clippy)
+- [AGENTS.md](AGENTS.md) and `docs/agents/`: the guide and playbooks for AI coding agents
+
+### Changed
+
+- **Breaking Change**: Migrated from Tauri 1 to Tauri 2. Permissions are now defined in `src-tauri/capabilities/default.json`, dialog / opener / updater / process are plugins, and a Content Security Policy is enabled
+- Upgraded the frontend to Vue 3.5, Vuetify 4, Vite 8, vue-i18n 11, vue-router 5 and TypeScript 6, and the Rust dependencies to their latest releases
+- The wt_ext_cli page now requires wt_ext_cli v0.6.6 or newer
+- `unpack_raw_blk` takes a single blk file and writes the result to a file chosen by the user
+
+### Fixed
+
+- Commands no longer panic on unconfigured paths, unreadable folders, unsupported archives or non-UTF-8 process output
+- `delete_folder` is restricted to the `UserSkins` and `UserSights` folders of the configured game directory
+
 ## [v0.1.1] - ????
 
 ### Fixed
@@ -62,6 +84,7 @@ For version before v0.0.6, the change log is not available.
 
 - Upgraded versions of dependency libraries to improve security
 
+[v0.2.0]: https://github.com/axiangcoding/WT-Toolkit/compare/v0.1.1...v0.2.0
 [v0.1.1]: https://github.com/axiangcoding/WT-Toolkit/compare/v0.1.0...v0.1.1
 [v0.1.0]: https://github.com/axiangcoding/WT-Toolkit/compare/v0.0.6...v0.1.0
 [v0.0.6]: https://github.com/axiangcoding/WT-Toolkit/compare/v0.0.5...v0.0.6

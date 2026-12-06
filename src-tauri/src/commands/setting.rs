@@ -1,6 +1,8 @@
 use log::{debug, error};
+use tauri::Manager;
 
 use crate::{
+    app_state,
     config::{self, AppConfig},
     ret_code::RetCode,
     WrappedState,
@@ -8,7 +10,7 @@ use crate::{
 
 #[tauri::command]
 pub fn get_app_config(state: tauri::State<WrappedState>) -> Result<AppConfig, RetCode> {
-    Ok(state.lock().unwrap().as_ref().unwrap().config.clone())
+    app_state::read_config(&state)
 }
 
 #[tauri::command]
@@ -18,18 +20,16 @@ pub fn save_app_config(
     config: AppConfig,
 ) -> Result<(), RetCode> {
     let app_config_dir = app
-        .path_resolver()
+        .path()
         .app_config_dir()
-        .ok_or(RetCode::SaveAppSettingsFailed)?;
+        .map_err(|_| RetCode::SaveAppSettingsFailed)?;
     debug!("save config to {:?}", app_config_dir);
     config::save_config(&app_config_dir, &config).map_err(|e| {
         error!("save config error: {}", e);
         RetCode::SaveAppSettingsFailed
     })?;
     debug!("save config to state");
-    state.lock().unwrap().as_mut().unwrap().config = config;
-
-    Ok(())
+    app_state::write_config(&state, config)
 }
 
 #[tauri::command]
@@ -39,11 +39,8 @@ pub fn update_app_config(
     key: String,
     value: String,
 ) -> Result<(), RetCode> {
-    // 获取可变引用
-    let mut state_ref = state.lock().unwrap();
-
     // 从状态中提取配置
-    let mut config = state_ref.as_mut().unwrap().config.clone();
+    let mut config = app_state::read_config(&state)?;
 
     // 根据键更新配置
     match key.as_str() {
@@ -52,16 +49,13 @@ pub fn update_app_config(
     }
 
     // 更新状态中的配置
-    state_ref.as_mut().unwrap().config = config.clone();
-
-    // 释放状态引用以允许保存
-    drop(state_ref);
+    app_state::write_config(&state, config.clone())?;
 
     // 保存应用配置
     let app_config_dir = app
-        .path_resolver()
+        .path()
         .app_config_dir()
-        .ok_or(RetCode::SaveAppSettingsFailed)?;
+        .map_err(|_| RetCode::SaveAppSettingsFailed)?;
     config::save_config(&app_config_dir, &config).map_err(|e| {
         error!("save config error: {}", e);
         RetCode::SaveAppSettingsFailed
@@ -73,8 +67,8 @@ pub fn update_app_config(
 #[tauri::command]
 pub fn get_app_config_dir(app: tauri::AppHandle) -> Result<String, RetCode> {
     let app_config_dir = app
-        .path_resolver()
+        .path()
         .app_config_dir()
-        .ok_or(RetCode::GetAppSettingsFailed)?;
-    Ok(app_config_dir.to_str().unwrap().to_string())
+        .map_err(|_| RetCode::GetAppSettingsFailed)?;
+    Ok(app_config_dir.to_string_lossy().to_string())
 }

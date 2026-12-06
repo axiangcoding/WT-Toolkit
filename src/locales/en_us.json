@@ -124,7 +124,7 @@
     "usage": {
       "title": "Usage",
       "content1": "This tool is a package for the open source unpacking tool wt_ext_cli. It aims to lower the threshold of unpacking and improve the ability of players to get first-hand game resources.",
-      "content2": "The current compatible version of wt_ext_cli is > v0.5.3, please contact the developer in case of incompatibility."
+      "content2": "This GUI requires wt_ext_cli v{version} or newer. Please contact the developer in case of incompatibility."
     },
     "disclaimer": {
       "title": "Disclaimer",
@@ -132,6 +132,20 @@
       "content2": "Unpacking game resources is not a complicated job, but it requires you to have some knowledge. If you don't know how to use it properly, proceed with caution!"
     },
     "tool_detected_and_version": "Tool detected and version is",
+    "not_detected": {
+      "title": "wt_ext_cli not detected",
+      "content": "The wt_ext_cli binary could not be run. Please check that the path configured in \"Settings\" points to the folder that contains wt_ext_cli."
+    },
+    "version_warning": {
+      "title": "wt_ext_cli is too old",
+      "content": "Some options on this page need wt_ext_cli v{min} or newer. Commands that use unsupported options will fail. Please update wt_ext_cli to the latest release.",
+      "download": "Download the latest release"
+    },
+    "global_options": {
+      "title": "Global options (apply to every command)",
+      "log_level_label": "Log level (--log_level), default: Warn",
+      "log_path_label": "Write logs to file (--log_path)"
+    },
     "tab": {
       "unpack_vromf": "Unpack Vromf",
       "unpack_dxp_and_grp": "Unpack Dxp And Grp",
@@ -144,7 +158,7 @@
       "button": {
         "execute": "Execute",
         "clean_output": "Clean Output",
-        "show_output_dir": "Show Output Dir"
+        "show_output": "Show Output"
       },
       "label": {
         "command": "Command",
@@ -154,6 +168,7 @@
         "exec_result": "Execution Result",
         "exec_success": "Execution success!",
         "exec_error": "Execution error!",
+        "output_file": "Output File",
         "console_output": "Console Output"
       },
       "help": {
@@ -167,22 +182,28 @@
         "show_help_label": "Show help message"
       },
       "unpack_raw_blk": {
-        "description": "Unpacks a folder of raw/binary blk files into their unpacked format",
-        "input_dir_label": "Folder containing blk files, sub-folders will be recursively searched",
-        "output_dir_label": "Target folder that will be created to contain new files",
-        "format_label": "Output format, can be one of: [Json, BlkText] [default: Json]",
+        "description": "Unpacks a single raw/binary blk file into its unpacked format",
+        "input_file_label": "A single raw/binary blk file",
+        "output_file_label": "File the unpacked result is written to",
+        "format_label": "Output format, can be one of: [Json, BlkText, BlkCompact] [default: Json]",
+        "name_map_label": "Path to name map (--nm), needed by blk files that use one",
+        "dictionary_label": "Path to ZSTD dictionary (--dict), needed by blk files that use one",
         "show_help_label": "Show help message"
       },
       "unpack_vromf": {
         "description": "Unpacks vromf into raw or human readable formats, such as Json or Blk",
         "input_file_label": "A single vromf file, or a folder of Vromf files. Does not recurse subdirs",
         "output_dir_label": "Target folder that will be created to contain new files",
-        "format_label": "Output format, can be one of: [Json, BlkText, Raw] [default: Json]",
+        "format_label": "Output format, can be one of: [Json, BlkText, BlkCompact, Raw] [default: Json]",
         "override_label": "Applies `override:` fields in every json",
         "avif2png_label": "Converts all avif images to png. Can be one of [imagemagick, ffmpeg] [default: imagemagick]",
         "crlf_label": "Returns files with \\r\\n instead of \\n newlines",
         "zip_label": "Packs output into single zipfile",
+        "skip_integrity_check_label": "Skips over vromf hashing checks",
         "blk_extension_label": "Replaces all blk files extension to this when provided, leaves them unchanged otherwise",
+        "folder_label": "Returns a subfolder or file in the vromf",
+        "no_dump_nm_label": "Do not dump the name-map as 'nm.txt' in the content root",
+        "continue_label": "Continue unpacking when a file fails to convert",
         "show_help_label": "Show help message"
       },
       "version": {
@@ -191,6 +212,7 @@
       "vromf_version": {
         "description": "Prints version(s) from file or folder of vromfs",
         "input_file_label": "A single vromf file, or a folder of Vromf files. Does not recurse subdirs",
+        "format_label": "Prints the version either in plain or json text format [default: json]",
         "show_help_label": "Show help message"
       }
     }
@@ -286,8 +308,8 @@
     "total_space": "Total Space Occupancy:",
     "filter_placeholder": "Filter by sight name",
     "dialog": {
-      "delete_user_skin": "Delete User Skin",
-      "tip1": "You can't recover after deletion, sure you want to delete this user skin? We recommend that you take a backup before deleting",
+      "delete_user_sight": "Delete User Sight",
+      "tip1": "You can't recover after deletion, sure you want to delete this user sight? We recommend that you take a backup before deleting",
       "confirm": "Confirm",
       "cancel": "Cancel"
     },
@@ -311,17 +333,31 @@
     "tip1": "For global user, you can report bug on GitHub issue page. And for Chinese user, you can report bug on QQ group.",
     "confirm": "Confirm"
   },
+  "updater": {
+    "title": "Update available",
+    "new_version": "Version {version} is available (current: {current})",
+    "later": "Later",
+    "install": "Download and install"
+  },
   "error": {
     "1": "Unknown Error",
+    "2": "This feature is not supported on the current platform",
     "10000": "Failed to get application settings",
     "10001": "Failed to save application settings",
     "10002": "Failed to get application log path",
+    "10003": "Invalid setting key",
     "20000": "Failed to auto-detect War Thunder game root directory",
     "20001": "Failed to auto-detect War Thunder game setting directory",
     "20002": "Failed to install user skin",
     "20003": "Failed to install user sight",
     "20004": "Failed to get user skins",
     "20005": "Failed to get user sights",
+    "20006": "War Thunder root path is not configured, please set it in Settings",
+    "20007": "Failed to delete folder",
+    "20008": "Failed to open folder",
+    "30000": "wt_ext_cli not found in the configured path",
+    "30001": "Failed to run wt_ext_cli",
+    "30002": "Failed to write the wt_ext_cli output file",
     "unknown": "Unknown Error: {err_code}"
   }
 }

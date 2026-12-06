@@ -122,7 +122,7 @@ const banner = images.map((src) => ({
   <v-container>
     <v-row>
       <v-col cols="12">
-        <span class="text-h5 border-b-lg border-primary">
+        <span class="text-headline-small border-b-lg border-primary">
           {{ t("home.common_function") }}
         </span>
       </v-col>
@@ -130,7 +130,7 @@ const banner = images.map((src) => ({
         <FunctionCard :data="item"></FunctionCard>
       </v-col>
       <v-col cols="12">
-        <span class="text-h5 border-b-lg border-primary">
+        <span class="text-headline-small border-b-lg border-primary">
           {{ t("home.quick_link") }}
         </span>
       </v-col>

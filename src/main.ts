@@ -12,7 +12,13 @@ import App from "./App.vue";
 import { md3 } from "vuetify/blueprints";
 import i18n from "./i18n";
 
-const vuetify = createVuetify({ blueprint: md3 });
+const vuetify = createVuetify({
+  blueprint: md3,
+  // Vuetify 4 follows the system theme by default; this UI is designed for light.
+  theme: {
+    defaultTheme: "light",
+  },
+});
 
 const app = createApp(App);
 

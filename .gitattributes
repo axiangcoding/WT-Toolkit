@@ -1,0 +1,4 @@
+# Keep line endings consistent: LF in the repository and in every working tree.
+# This matches the Prettier default (`endOfLine: "lf"`), so `yarn lint` passes
+# on Windows even when core.autocrlf is enabled.
+* text=auto eol=lf

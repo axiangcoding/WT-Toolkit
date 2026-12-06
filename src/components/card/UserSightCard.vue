@@ -1,16 +1,27 @@
 <script setup lang="ts">
 import image1 from "@/assets/images/china_heli_newmodificationresearch.png";
-import { invoke } from "@tauri-apps/api";
 import { useI18n } from "vue-i18n";
 
+import { useSnackbar } from "@/composables/useSnackbar";
+import type { UserSightInfo } from "@/schema";
+import { showInFolder } from "@/utils/folder";
+
 const { t } = useI18n();
+const { notify } = useSnackbar();
 
 const props = defineProps<{
-  sightMetadata: any;
+  sightMetadata: UserSightInfo;
 }>();
 
-async function showSight(folder_path: string) {
-  await invoke("show_folder", { path: folder_path });
+defineEmits<{
+  deleteSight: [sight: UserSightInfo];
+}>();
+
+async function showSight() {
+  const error = await showInFolder(props.sightMetadata.full_path);
+  if (error) {
+    notify(error, "error");
+  }
 }
 </script>
 
@@ -41,20 +52,18 @@ async function showSight(folder_path: string) {
         :key="item"
         >{{ item }}</v-chip
       >
-
-      <!-- {{ props.sightMetadata }} -->
     </v-card-text>
 
     <v-card-actions>
       <v-btn
         color="primary"
         :text="t('wt_sight.card.show_folder')"
-        @click="showSight(props.sightMetadata.full_path)"
+        @click="showSight"
       ></v-btn>
       <v-btn
         color="error"
         :text="t('wt_sight.card.delete')"
-        @click="$emit('delete-sight', props.sightMetadata)"
+        @click="$emit('deleteSight', props.sightMetadata)"
       ></v-btn>
     </v-card-actions>
   </v-card>

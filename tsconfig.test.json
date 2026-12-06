@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    /* Tests run in Node, so Node globals are available here only */
+    "types": ["node"]
+  },
+  "include": ["src/**/*.test.ts", "src/**/*.d.ts"],
+  "exclude": [],
+  "references": []
+}

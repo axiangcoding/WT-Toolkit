@@ -1,90 +1,55 @@
 {
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "wt-toolkit",
+  "version": "0.2.0",
+  "identifier": "com.github.axiangcoding.wt-toolkit",
   "build": {
     "beforeDevCommand": "yarn dev",
     "beforeBuildCommand": "yarn build",
-    "devPath": "http://localhost:1420",
-    "distDir": "../dist"
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
   },
-  "package": {
-    "productName": "wt-toolkit",
-    "version": "0.1.1"
-  },
-  "tauri": {
-    "updater": {
-      "active": true,
-      "dialog": true,
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhDRUFDMEREQUVCOTg4ODMKUldTRGlMbXUzY0RxakF4bHJlSHdqR0oyNGZBMGpaaWR6VnBsTmc5VW5HbGkrZlZjc2pacUlVYloK",
-      "endpoints": [
-        "https://github.com/axiangcoding/WT-Toolkit/releases/latest/download/latest.json"
-      ]
-    },
-    "allowlist": {
-      "all": false,
-      "shell": {
-        "all": false,
-        "open": true
-      },
-      "dialog": {
-        "all": false,
-        "ask": false,
-        "confirm": false,
-        "message": false,
-        "open": true,
-        "save": false
-      },
-      "path": {
-        "all": true
-      },
-      "fs": {
-        "all": true,
-        "copyFile": false,
-        "createDir": true,
-        "exists": true,
-        "readDir": true,
-        "readFile": true,
-        "removeDir": true,
-        "removeFile": true,
-        "renameFile": false,
-        "scope": ["$APPCONFIG/*", "$CONFIG/*", "$RESOURCE/*"],
-        "writeFile": true
-      },
-      "window": {
-        "startDragging": true,
-        "show": true,
-        "create": true
-      }
-    },
+  "app": {
     "windows": [
       {
+        "label": "main",
         "title": "WT-Toolkit | 战雷工具箱",
         "width": 1600,
         "height": 1000,
         "center": true,
-        "fileDropEnabled": true
+        "dragDropEnabled": true
       }
     ],
     "security": {
-      "csp": null
-    },
-    "bundle": {
-      "windows": {
-        "wix": {
-          "language": ["en-US", "zh-CN"]
-        },
-        "nsis": {
-          "displayLanguageSelector": true,
-          "languages": ["English", "SimpChinese"]
-        }
+      "csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost",
+      "devCsp": "default-src 'self' http://localhost:1420; img-src 'self' data: blob: http://localhost:1420; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost ws://localhost:1420 http://localhost:1420"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "wix": {
+        "language": ["en-US", "zh-CN"]
       },
-      "active": true,
-      "targets": "all",
-      "identifier": "com.github.axiangcoding.wt-toolkit",
-      "icon": [
-        "icons/32x32.png",
-        "icons/128x128.png",
-        "icons/128x128@2x.png",
-        "icons/icon.icns",
-        "icons/icon.ico"
+      "nsis": {
+        "displayLanguageSelector": true,
+        "languages": ["English", "SimpChinese"]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhDRUFDMEREQUVCOTg4ODMKUldTRGlMbXUzY0RxakF4bHJlSHdqR0oyNGZBMGpaaWR6VnBsTmc5VW5HbGkrZlZjc2pacUlVYloK",
+      "endpoints": [
+        "https://github.com/axiangcoding/WT-Toolkit/releases/latest/download/latest.json"
       ]
     }
   }

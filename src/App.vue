@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
 import { getVersion } from "@tauri-apps/api/app";
-import { open } from "@tauri-apps/api/shell";
-import BugReportDialog from "./components/dialog/BugReportDialog.vue";
+import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { invoke } from "@tauri-apps/api";
+
+import BugReportDialog from "./components/dialog/BugReportDialog.vue";
+import UpdateDialog from "./components/dialog/UpdateDialog.vue";
+import CommonSnackbar from "./components/snackbar/CommonSnackbar.vue";
+import { useSnackbar } from "./composables/useSnackbar";
+import { useUpdater } from "./composables/useUpdater";
+import { get_error_msg } from "./error_msg";
 import { AppSettings } from "./schema";
 
 const appVersion = ref("");
@@ -12,6 +18,8 @@ const drawer = ref(false);
 const feedbackDialog = ref(false);
 
 const { t, locale } = useI18n();
+const { snackbar, notify } = useSnackbar();
+const { checkForUpdate } = useUpdater();
 
 const homeList = computed(() => [
   {
@@ -67,23 +75,31 @@ const followLinks = computed(() => [
 
 onMounted(async () => {
   appVersion.value = await getVersion();
-  let cfg: AppSettings = await invoke("get_app_config");
-  if (cfg.language) {
-    console.log(cfg.language);
-    locale.value = cfg.language;
+  try {
+    const cfg = await invoke<AppSettings>("get_app_config");
+    if (cfg.language) {
+      locale.value = cfg.language;
+    }
+  } catch (error) {
+    notify(get_error_msg(error), "error");
   }
+  await checkForUpdate();
 });
 
 async function jumpTo(url: string) {
-  await open(url);
+  await openUrl(url);
 }
 
 async function switchLanguage(target: string) {
   locale.value = target;
-  await invoke("update_app_config", {
-    key: "language",
-    value: target,
-  });
+  try {
+    await invoke("update_app_config", {
+      key: "language",
+      value: target,
+    });
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
 }
 </script>
 
@@ -91,7 +107,7 @@ async function switchLanguage(target: string) {
   <v-app>
     <v-app-bar :elevation="2" color="surface-variant">
       <template v-slot:prepend>
-        <v-app-bar-nav-icon @click.stop="drawer = !drawer"></v-app-bar-nav-icon>
+        <v-btn icon="mdi-menu" @click="drawer = !drawer"></v-btn>
       </template>
 
       <v-app-bar-title>
@@ -148,12 +164,7 @@ async function switchLanguage(target: string) {
       :location="$vuetify.display.mobile ? 'bottom' : undefined"
       temporary
     >
-      <v-list
-        nav
-        active-strategy="single-leaf"
-        activated="wt-skins"
-        color="primary"
-      >
+      <v-list nav active-strategy="single-leaf" color="primary">
         <v-list-item v-for="item in homeList" :key="item.to" :to="item.to">
           <template v-slot:prepend>
             <v-icon :icon="item.icon"></v-icon>
@@ -186,6 +197,8 @@ async function switchLanguage(target: string) {
     </v-main>
   </v-app>
   <BugReportDialog v-model="feedbackDialog" />
+  <UpdateDialog />
+  <CommonSnackbar v-model="snackbar" />
 </template>
 
 <style scoped></style>

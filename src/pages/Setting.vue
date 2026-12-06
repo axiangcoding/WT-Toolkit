@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { open } from "@tauri-apps/api/dialog";
+import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { computed, onMounted, ref } from "vue";
-import { invoke, shell } from "@tauri-apps/api";
-
-import CommonSnackbar from "../components/snackbar/CommonSnackbar.vue";
-import { get_error_msg } from "../error_msg";
-import { AppSettings } from "../schema";
-
 import { useI18n } from "vue-i18n";
 
+import { useSnackbar } from "@/composables/useSnackbar";
+import { pickPath } from "@/utils/dialog";
+import { showInFolder } from "@/utils/folder";
+import { get_error_msg } from "../error_msg";
+import type { AppSettings } from "../schema";
+
 const { t } = useI18n();
+const { notify } = useSnackbar();
 
 const breadcrumbsItems = computed(() => [
   {
@@ -28,136 +30,98 @@ const breadcrumbsItems = computed(() => [
   },
 ]);
 
-const snackbar = ref({
-  show: false,
-  message: "",
-  color: "success",
-});
-
-const appSettings = ref<AppSettings>({} as any);
+const appSettings = ref<AppSettings>({} as AppSettings);
 
 onMounted(async () => {
   try {
-    appSettings.value = await invoke("get_app_config");
+    appSettings.value = await invoke<AppSettings>("get_app_config");
   } catch (error) {
-    snackbar.value = {
-      show: true,
-      message: get_error_msg(error),
-      color: "error",
-    };
+    notify(get_error_msg(error), "error");
   }
 });
 
 async function saveSettings() {
   try {
     await invoke("save_app_config", { config: appSettings.value });
-    snackbar.value = {
-      show: true,
-      message: t("setting.save_setting_success"),
-      color: "success",
-    };
+    notify(t("setting.save_setting_success"));
   } catch (error) {
-    snackbar.value = {
-      show: true,
-      message: get_error_msg(error),
-      color: "error",
-    };
+    notify(get_error_msg(error), "error");
   }
 }
 
-function selectWTInstallPath() {
-  selectPath(appSettings.value.wt_root_path).then((path) => {
-    if (typeof path === "string") {
-      appSettings.value.wt_root_path = path;
-    } else if (Array.isArray(path)) {
-      appSettings.value.wt_root_path = path[0];
-    }
+async function selectWTInstallPath() {
+  const path = await pickPath({
+    directory: true,
+    defaultPath: appSettings.value.wt_root_path || undefined,
   });
+  if (path != null) {
+    appSettings.value.wt_root_path = path;
+  }
 }
 
 async function autoSelectWTInstallPath() {
   try {
-    appSettings.value.wt_root_path = await invoke("auto_detected_wt_root_path");
-    snackbar.value = {
-      show: true,
-      message: t("setting.auto_detected_wt_root_path_success"),
-      color: "success",
-    };
+    appSettings.value.wt_root_path = await invoke<string>(
+      "auto_detected_wt_root_path",
+    );
+    notify(t("setting.auto_detected_wt_root_path_success"));
   } catch (error) {
-    snackbar.value = {
-      show: true,
-      message: get_error_msg(error),
-      color: "error",
-    };
+    notify(get_error_msg(error), "error");
   }
 }
 
-function selectWTSettingPath() {
-  selectPath(appSettings.value.wt_setting_path).then((path) => {
-    if (typeof path === "string") {
-      appSettings.value.wt_setting_path = path;
-    } else if (Array.isArray(path)) {
-      appSettings.value.wt_setting_path = path[0];
-    }
+async function selectWTSettingPath() {
+  const path = await pickPath({
+    directory: true,
+    defaultPath: appSettings.value.wt_setting_path || undefined,
   });
+  if (path != null) {
+    appSettings.value.wt_setting_path = path;
+  }
 }
 
 async function autoSelectWTSettingPath() {
   try {
-    appSettings.value.wt_setting_path = await invoke(
+    appSettings.value.wt_setting_path = await invoke<string>(
       "auto_detected_wt_setting_path",
     );
-    snackbar.value = {
-      show: true,
-      message: t("setting.auto_detected_wt_setting_path_success"),
-      color: "success",
-    };
+    notify(t("setting.auto_detected_wt_setting_path_success"));
   } catch (error) {
-    snackbar.value = {
-      show: true,
-      message: get_error_msg(error),
-      color: "error",
-    };
+    notify(get_error_msg(error), "error");
   }
 }
 
 async function openSettingFolder() {
-  let path = await invoke("get_app_config_dir");
-  await invoke("show_folder", { path: path });
+  const path = await invoke<string>("get_app_config_dir");
+  await showFolder(path);
 }
 
 async function openLogFolder() {
-  let path = await invoke("get_app_log_dir");
-  await invoke("show_folder", { path: path });
+  const path = await invoke<string>("get_app_log_dir");
+  await showFolder(path);
 }
 
 async function showFolder(path: string) {
-  await invoke("show_folder", { path: path });
+  const error = await showInFolder(path);
+  if (error) {
+    notify(error, "error");
+  }
 }
 
-async function selectPath(defaultPath: string) {
-  let selectedPath = await open({
-    directory: true,
-    multiple: false,
-    defaultPath: defaultPath,
-  });
-  return selectedPath;
-}
-
-async function openWTExtCliDownloadPage() {
-  await shell.open(
+function openWTExtCliDownloadPage() {
+  openUrl(
     "https://github.com/Warthunder-Open-Source-Foundation/wt_ext_cli/releases/latest",
   );
 }
 
 async function selectWTExtCliPath() {
-  selectPath(appSettings.value.wt_ext_cli_path).then((path) => {
-    if (typeof path === "string") {
-      appSettings.value.wt_ext_cli_path = path;
-    } else if (Array.isArray(path)) {
-      appSettings.value.wt_ext_cli_path = path[0];
-    }
+  const path = await pickPath({
+    directory: true,
+    defaultPath: appSettings.value.wt_ext_cli_path || undefined,
   });
+  if (path != null) {
+    appSettings.value.wt_ext_cli_path = path;
+  }
 }
 </script>
 
@@ -195,7 +159,7 @@ async function selectWTExtCliPath() {
                 <v-col cols="auto">
                   <v-btn
                     color="info"
-                    :disabled="appSettings.wt_root_path == null"
+                    :disabled="!appSettings.wt_root_path"
                     @click="showFolder(appSettings.wt_root_path)"
                   >
                     {{ t("setting.button.open_folder") }}
@@ -235,7 +199,7 @@ async function selectWTExtCliPath() {
                 <v-col cols="auto">
                   <v-btn
                     color="info"
-                    :disabled="appSettings.wt_setting_path == null"
+                    :disabled="!appSettings.wt_setting_path"
                     @click="showFolder(appSettings.wt_setting_path)"
                   >
                     {{ t("setting.button.open_folder") }}</v-btn
@@ -275,7 +239,7 @@ async function selectWTExtCliPath() {
                 <v-col cols="auto">
                   <v-btn
                     color="info"
-                    :disabled="appSettings.wt_ext_cli_path == null"
+                    :disabled="!appSettings.wt_ext_cli_path"
                     @click="showFolder(appSettings.wt_ext_cli_path)"
                   >
                     {{ t("setting.button.open_folder") }}</v-btn
@@ -288,7 +252,7 @@ async function selectWTExtCliPath() {
       </v-col>
       <v-col cols="12">
         <v-container>
-          <v-row justify="end">
+          <v-row class="justify-end">
             <v-col cols="auto">
               <v-btn color="success" @click="saveSettings">
                 {{ t("setting.button.save") }}
@@ -309,7 +273,6 @@ async function selectWTExtCliPath() {
       </v-col>
     </v-row>
   </v-container>
-  <CommonSnackbar v-model="snackbar" />
 </template>
 
 <style scoped></style>

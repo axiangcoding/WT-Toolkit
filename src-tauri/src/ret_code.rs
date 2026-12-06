@@ -1,8 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Deserialize, Clone, Copy)]
+/// Error codes returned to the frontend by every `#[tauri::command]`.
+///
+/// The numeric value is part of the IPC contract: when a new variant is added,
+/// `src/error_msg.ts` and both locale files (`error.<code>`) must be updated too.
+#[derive(Debug, Deserialize, Clone, Copy, PartialEq, Eq)]
 pub enum RetCode {
-    Success = 0,
+    /// Generic internal failure, for example a poisoned state mutex.
     Error = 1,
     UnsupportedPlatform = 2,
     GetAppSettingsFailed = 10000,
@@ -16,8 +20,13 @@ pub enum RetCode {
     InstallUserSightFailed = 20003,
     GetUserSkinsFailed = 20004,
     GetUserSightsFailed = 20005,
+    WtRootPathNotConfigured = 20006,
+    DeleteFolderFailed = 20007,
+    ShowFolderFailed = 20008,
+
     WTExtCliPathNotExist = 30000,
     WTExtCliCommandFailed = 30001,
+    WTExtCliOutputWriteFailed = 30002,
 }
 
 impl Serialize for RetCode {

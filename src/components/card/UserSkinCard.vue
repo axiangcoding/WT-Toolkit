@@ -1,16 +1,27 @@
 <script setup lang="ts">
 import image1 from "@/assets/images/china_ground_newmodificationresearch.png";
-import { invoke } from "@tauri-apps/api";
 import { useI18n } from "vue-i18n";
 
+import { useSnackbar } from "@/composables/useSnackbar";
+import type { UserSkinInfo } from "@/schema";
+import { showInFolder } from "@/utils/folder";
+
 const { t } = useI18n();
+const { notify } = useSnackbar();
 
 const props = defineProps<{
-  skinMetadata: any;
+  skinMetadata: UserSkinInfo;
 }>();
 
-async function showSkin(skin_folder_path: string) {
-  await invoke("show_folder", { path: skin_folder_path });
+defineEmits<{
+  deleteSkin: [skin: UserSkinInfo];
+}>();
+
+async function showSkin() {
+  const error = await showInFolder(props.skinMetadata.full_path);
+  if (error) {
+    notify(error, "error");
+  }
 }
 </script>
 
@@ -39,12 +50,12 @@ async function showSkin(skin_folder_path: string) {
       <v-btn
         color="primary"
         :text="t('wt_skins.card.show_folder')"
-        @click="showSkin(props.skinMetadata.full_path)"
+        @click="showSkin"
       ></v-btn>
       <v-btn
         color="error"
         :text="t('wt_skins.card.delete')"
-        @click="$emit('delete-skin', props.skinMetadata)"
+        @click="$emit('deleteSkin', props.skinMetadata)"
       ></v-btn>
     </v-card-actions>
   </v-card>

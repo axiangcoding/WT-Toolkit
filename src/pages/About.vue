@@ -74,7 +74,6 @@ const items = [
             <v-card
               :color="item.latest ? 'success' : 'primary'"
               :prepend-icon="item.latest ? 'mdi-star-check' : 'mdi-star'"
-              :value="true"
               variant="outlined"
               width="480"
             >

@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef, watch } from "vue";
-
-import { invoke } from "@tauri-apps/api";
-import { open } from "@tauri-apps/api/dialog";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
+
 import UserSightCard from "../components/card/UserSightCard.vue";
 import LoadUserSightDialog from "../components/dialog/LoadUserSightDialog.vue";
-import CommonSnackbar from "../components/snackbar/CommonSnackbar.vue";
+import { useSnackbar } from "@/composables/useSnackbar";
+import { pickPath } from "@/utils/dialog";
 import { get_error_msg } from "../error_msg";
+import type { AppSettings, UserSightInfo } from "../schema";
 
 const { t } = useI18n();
+const { notify } = useSnackbar();
 
-const breadcrumbsItems = [
+const breadcrumbsItems = computed(() => [
   {
     title: t("app.nav_drawer.home"),
     disabled: false,
@@ -28,67 +29,70 @@ const breadcrumbsItems = [
     disabled: true,
     href: "/wt-sight",
   },
-];
+]);
 
-const appSettings = ref<{
-  wt_root_path: string;
-  wt_setting_path: string;
-}>({} as any);
-
-onMounted(async () => {
-  appSettings.value = await invoke("get_app_config");
-  await loadUserSights();
-
-  await listen("tauri://file-drop", async (event) => {
-    if (appSettings.value.wt_root_path == null) {
-      snackbar.value = {
-        show: true,
-        message: t("wt_sight.prepare_wt_root_path"),
-        color: "warning",
-      };
-      return;
-    }
-
-    let payload: string[] = event.payload as string[];
-    pathToLoad.value = payload[0];
-  });
-});
-
-const userSights = ref<any>([]);
-
+const appSettings = ref<AppSettings>({} as AppSettings);
+const userSights = ref<UserSightInfo[]>([]);
 const showEmptyState = ref(false);
 const pathToLoad = ref("");
+const showConfirmSightDialog = ref(false);
+const installLoading = ref(false);
 
-const snackbar = ref({
-  show: false,
-  message: "",
-  color: "success",
+let unlistenDragDrop: (() => void) | null = null;
+
+onMounted(async () => {
+  try {
+    appSettings.value = await invoke<AppSettings>("get_app_config");
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
+  await loadUserSights();
+
+  try {
+    unlistenDragDrop = await listen<{ paths: string[] }>(
+      "tauri://drag-drop",
+      (event) => {
+        if (!appSettings.value.wt_root_path) {
+          notify(t("wt_sight.prepare_wt_root_path"), "warning");
+          return;
+        }
+        const dropped = event.payload.paths?.[0];
+        if (dropped) {
+          pathToLoad.value = dropped;
+        }
+      },
+    );
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
+});
+
+onUnmounted(() => {
+  unlistenDragDrop?.();
 });
 
 async function loadUserSights() {
-  let wtInstallPath = appSettings.value.wt_root_path;
-  if (!wtInstallPath) {
+  if (!appSettings.value.wt_root_path) {
     showEmptyState.value = true;
+    userSights.value = [];
     return;
   }
-
-  userSights.value = await invoke("get_user_sights", {
-    wtInstallPath: wtInstallPath,
-  });
-  countTotalSize();
-  snackbar.value = {
-    show: true,
-    message: t("wt_sight.load_user_sights_success"),
-    color: "success",
-  };
+  showEmptyState.value = false;
+  try {
+    userSights.value = await invoke<UserSightInfo[]>("get_user_sights");
+    countTotalSize();
+    notify(t("wt_sight.load_user_sights_success"));
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
 }
 
 const sizeInStr = ref("");
 
 function countTotalSize() {
   let totalSize = 0;
-  userSights.value.forEach((skin: any) => {
-    totalSize += skin.folder_size / 1024 / 1024;
+  userSights.value.forEach((sight) => {
+    totalSize += sight.folder_size / 1024 / 1024;
   });
   if (totalSize > 1024) {
     sizeInStr.value = (totalSize / 1024).toFixed(2) + " GB";
@@ -98,37 +102,29 @@ function countTotalSize() {
 }
 
 async function selectSightPath(directory: boolean) {
-  let filters = [
+  const filters = [
     {
       name: t("wt_sight.file_type.zip_files"),
       extensions: ["zip", "7z"],
     },
     {
       name: t("wt_sight.file_type.all_files"),
-      extensions: [""],
+      extensions: ["*"],
     },
   ];
-  let selectedPath = await open({
-    directory: directory,
-    multiple: false,
-    filters: filters,
-  });
-  if (typeof selectedPath === "string") {
-    pathToLoad.value = selectedPath;
-  } else if (Array.isArray(selectedPath)) {
-    pathToLoad.value = selectedPath[0];
+  const path = await pickPath({ directory, filters });
+  if (path != null) {
+    pathToLoad.value = path;
   }
 }
 
-const showConfirmSightDialog = ref(false);
-
-watch(pathToLoad, async (newVal) => {
+watch(pathToLoad, (newVal) => {
   if (newVal) {
     showConfirmSightDialog.value = true;
   }
 });
 
-watch(showConfirmSightDialog, async (newVal) => {
+watch(showConfirmSightDialog, (newVal) => {
   if (!newVal) {
     pathToLoad.value = "";
   }
@@ -137,57 +133,48 @@ watch(showConfirmSightDialog, async (newVal) => {
 const page = ref(1);
 const search = shallowRef("");
 
-function filterUserSights(value: string, query: string, _item?: any) {
+function filterUserSights(value: string, query: string) {
   if (!query) return true;
-  if (value.toLowerCase().includes(query.toLowerCase())) {
-    return true;
-  }
-  return false;
+  return value.toLowerCase().includes(query.toLowerCase());
 }
 
 const deleteSightDialog = ref({
   show: false,
-  data: {} as any,
+  data: {} as UserSightInfo,
 });
 
-async function openDeleteSightDialog(data: any) {
+function openDeleteSightDialog(sight: UserSightInfo) {
   deleteSightDialog.value = {
     show: true,
-    data: data,
+    data: sight,
   };
 }
 
-async function deleteSight(folder_path: string) {
-  await invoke("delete_folder", { path: folder_path });
+async function deleteSight(folderPath: string) {
+  try {
+    await invoke("delete_folder", { path: folderPath });
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
   deleteSightDialog.value = {
     show: false,
-    data: {},
+    data: {} as UserSightInfo,
   };
   await loadUserSights();
 }
 
-const installLoading = ref(false);
 async function startLoadSight() {
   try {
     installLoading.value = true;
     await invoke("install_user_sight", {
       sightPath: pathToLoad.value,
-      wtInstallPath: appSettings.value.wt_root_path,
     });
     await loadUserSights();
     pathToLoad.value = "";
-    snackbar.value = {
-      show: true,
-      message: t("wt_sight.install_sight_success"),
-      color: "success",
-    };
+    notify(t("wt_sight.install_sight_success"));
   } catch (error) {
     pathToLoad.value = "";
-    snackbar.value = {
-      show: true,
-      message: get_error_msg(error),
-      color: "error",
-    };
+    notify(get_error_msg(error), "error");
   } finally {
     installLoading.value = false;
   }
@@ -226,15 +213,15 @@ async function startLoadSight() {
       </v-col>
 
       <v-col cols="12">
-        <span class="text-h5">
+        <span class="text-headline-small">
           {{ t("wt_sight.install_sight") }}
         </span>
       </v-col>
-      <v-col cols="12" align="center">
+      <v-col cols="12">
         <v-card
           border="dashed"
           variant="outlined"
-          :disabled="appSettings.wt_root_path == null"
+          :disabled="!appSettings.wt_root_path"
         >
           <v-card-title>
             {{ t("wt_sight.select_sight") }}
@@ -259,7 +246,9 @@ async function startLoadSight() {
         </v-card>
       </v-col>
       <v-col cols="12">
-        <span class="text-h5">{{ t("wt_sight.loaded_sight") }}</span>
+        <span class="text-headline-small">{{
+          t("wt_sight.loaded_sight")
+        }}</span>
       </v-col>
       <v-col cols="12" v-show="showEmptyState">
         <v-empty-state
@@ -319,9 +308,8 @@ async function startLoadSight() {
           <template v-slot:default="{ items }">
             <v-row>
               <v-col v-for="(item, i) in items" :key="i" cols="auto" md="4">
-                <!-- {{ item.raw }} -->
                 <UserSightCard
-                  :sightMetadata="item.raw"
+                  :sight-metadata="item.raw"
                   @delete-sight="openDeleteSightDialog"
                 />
               </v-col>
@@ -344,8 +332,8 @@ async function startLoadSight() {
     <v-card prepend-icon="mdi-alert">
       <template v-slot:title>
         <span class="font-weight-black">
-          {{ t("wt_sight.dialog.delete_user_skin") }}
-          {{ deleteSightDialog.data.skin_name }}
+          {{ t("wt_sight.dialog.delete_user_sight") }}
+          {{ deleteSightDialog.data.folder_name }}
         </span>
       </template>
       <v-card-title></v-card-title>
@@ -365,7 +353,6 @@ async function startLoadSight() {
       </template>
     </v-card>
   </v-dialog>
-  <CommonSnackbar v-model="snackbar" />
   <LoadUserSightDialog
     v-model="showConfirmSightDialog"
     :sight-path="pathToLoad"

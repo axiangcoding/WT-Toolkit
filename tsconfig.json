@@ -18,8 +18,37 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+
+    /* Path alias, must match `resolve.alias` in vite.config.ts */
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    /* Browser code only: Node globals belong to tsconfig.test.json / tsconfig.node.json */
+    "types": []
+  },
+  "vueCompilerOptions": {
+    /* Type-check component names and props in templates. Events stay unchecked
+       because Vuetify components forward native events without declaring them. */
+    "checkUnknownComponents": true,
+    "checkUnknownProps": true,
+    "checkUnknownEvents": false,
+    /* Native attributes that may be set on any component */
+    "dataAttributes": ["data-*"],
+    "htmlAttributes": [
+      "aria-*",
+      "id",
+      "role",
+      "tabindex",
+      "lang",
+      "dir",
+      "draggable",
+      "hidden",
+      "inert"
+    ]
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"],
+  "exclude": ["src/**/*.test.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

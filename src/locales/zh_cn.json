@@ -63,7 +63,7 @@
       },
       "wtforum": {
         "title": "WarThunder 论坛",
-        "description": "War Thunder官方论坛，玩家可以交流游戏经验、提出建议等。"
+        "description": "WarThunder官方论坛，玩家可以交流游戏经验、提出建议等。"
       },
       "wtliker": {
         "title": "战雷涂装中文站",
@@ -124,7 +124,7 @@
     "usage": {
       "title": "用法",
       "content1": "这个工具是开源解包工具wt_ext_cli的一个包。它旨在降低解包的门槛，提高玩家获取第一手游戏资源的能力。",
-      "content2": "当前兼容的wt_ext_cli版本是> v0.5.3，如果不兼容，请联系开发者。"
+      "content2": "本界面需要 wt_ext_cli v{version} 或更高版本，如果不兼容，请联系开发者。"
     },
     "disclaimer": {
       "title": "免责声明",
@@ -132,6 +132,20 @@
       "content2": "解包游戏资源并不是一项复杂的工作，但需要您具备一些知识。如果您不知道如何正确使用，请谨慎操作！"
     },
     "tool_detected_and_version": "检测到的工具及版本为",
+    "not_detected": {
+      "title": "未检测到 wt_ext_cli",
+      "content": "无法运行 wt_ext_cli。请检查“设置”中配置的路径是否指向包含 wt_ext_cli 的文件夹。"
+    },
+    "version_warning": {
+      "title": "wt_ext_cli 版本过低",
+      "content": "本页面的部分选项需要 wt_ext_cli v{min} 或更高版本，使用了不支持选项的命令将会失败。请将 wt_ext_cli 更新到最新版本。",
+      "download": "下载最新版本"
+    },
+    "global_options": {
+      "title": "全局参数（对所有命令生效）",
+      "log_level_label": "日志级别（--log_level），默认：Warn",
+      "log_path_label": "将日志写入文件（--log_path）"
+    },
     "tab": {
       "unpack_vromf": "解包Vromf",
       "unpack_dxp_and_grp": "解包Dxp和Grp",
@@ -144,7 +158,7 @@
       "button": {
         "execute": "执行命令",
         "clean_output": "清理输出",
-        "show_output_dir": "显示输出目录"
+        "show_output": "显示输出"
       },
       "label": {
         "command": "命令",
@@ -154,6 +168,7 @@
         "exec_result": "执行结果",
         "exec_success": "执行成功！",
         "exec_error": "执行错误！",
+        "output_file": "输出文件",
         "console_output": "控制台输出"
       },
       "help": {
@@ -167,22 +182,28 @@
         "show_help_label": "显示帮助信息"
       },
       "unpack_raw_blk": {
-        "description": "将包含raw/binary blk文件的文件夹解包为它们的解包格式",
-        "input_dir_label": "包含blk文件的文件夹，子文件夹将被递归搜索",
-        "output_dir_label": "将创建的目标文件夹，用于包含新文件",
-        "format_label": "输出格式，可以是：[Json, BlkText] [默认：Json]",
+        "description": "将单个raw/binary blk文件解包为它的解包格式",
+        "input_file_label": "单个raw/binary blk文件",
+        "output_file_label": "写入解包结果的文件",
+        "format_label": "输出格式，可以是：[Json, BlkText, BlkCompact] [默认：Json]",
+        "name_map_label": "名称映射文件路径（--nm），部分 blk 文件需要",
+        "dictionary_label": "ZSTD字典文件路径（--dict），部分 blk 文件需要",
         "show_help_label": "显示帮助信息"
       },
       "unpack_vromf": {
         "description": "将vromf解包为原始格式或人类可读格式，如Json或Blk",
         "input_file_label": "单个vromf文件或Vromf文件夹。不递归子目录",
         "output_dir_label": "将创建的目标文件夹，用于包含新文件",
-        "format_label": "输出格式，可以是：[Json, BlkText, Raw] [默认：Json]",
+        "format_label": "输出格式，可以是：[Json, BlkText, BlkCompact, Raw] [默认：Json]",
         "override_label": "应用覆盖：每个json中的字段",
         "avif2png_label": "将所有avif图像转换为png。可以是[imagemagick, ffmpeg] [默认：imagemagick]",
         "crlf_label": "返回\\r\\n而不是\\n换行符的文件",
         "zip_label": "将输出打包成单个zip文件",
+        "skip_integrity_check_label": "跳过vromf哈希校验",
         "blk_extension_label": "提供时替换所有blk文件扩展名，否则保持不变",
+        "folder_label": "仅返回vromf中的某个子文件夹或文件",
+        "no_dump_nm_label": "不在内容根目录输出名称映射文件'nm.txt'",
+        "continue_label": "当某个文件转换失败时继续解包",
         "show_help_label": "显示帮助信息"
       },
       "version": {
@@ -191,6 +212,7 @@
       "vromf_version": {
         "description": "打印文件或Vromf文件夹的版本",
         "input_file_label": "单个vromf文件或Vromf文件夹。不递归子目录",
+        "format_label": "以纯文本或json格式打印版本 [默认：json]",
         "show_help_label": "显示帮助信息"
       }
     }
@@ -286,7 +308,7 @@
     "total_space": "总空间占用：",
     "filter_placeholder": "按名称筛选",
     "dialog": {
-      "delete_user_skin": "删除自定义瞄具",
+      "delete_user_sight": "删除自定义瞄具",
       "tip1": "删除后无法恢复，确定要删除此自定义瞄具吗？我们建议您在删除前进行备份",
       "confirm": "确认",
       "cancel": "取消"
@@ -311,17 +333,31 @@
     "tip1": "对于大部分使用者，您可以在 GitHub 的 issue 页面上报告 BUG。对于国内使用者，您可以在 QQ 群上报告 BUG。",
     "confirm": "确认"
   },
+  "updater": {
+    "title": "发现新版本",
+    "new_version": "新版本 {version} 已发布（当前版本：{current}）",
+    "later": "稍后",
+    "install": "下载并安装"
+  },
   "error": {
     "1": "未知错误",
+    "2": "当前平台不支持此功能",
     "10000": "获取应用程序设置失败",
     "10001": "保存应用程序设置失败",
     "10002": "获取应用程序日志路径失败",
+    "10003": "无效的设置项",
     "20000": "自动检测 战争雷霆 游戏安装目录失败",
     "20001": "自动检测 战争雷霆 游戏设置目录失败",
     "20002": "安装 自定义涂装 失败",
     "20003": "安装 自定义瞄具 失败",
     "20004": "获取 自定义涂装 失败",
     "20005": "获取 自定义瞄具 失败",
+    "20006": "尚未配置 战争雷霆 安装路径，请先在设置中配置",
+    "20007": "删除文件夹失败",
+    "20008": "打开文件夹失败",
+    "30000": "在配置的路径中未找到 wt_ext_cli",
+    "30001": "运行 wt_ext_cli 失败",
+    "30002": "写入 wt_ext_cli 输出文件失败",
     "unknown": "未知错误：{err_code}"
   }
 }

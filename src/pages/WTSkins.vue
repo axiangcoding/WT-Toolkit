@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
-import { invoke } from "@tauri-apps/api";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { open } from "@tauri-apps/api/dialog";
-import UserSkinCard from "../components/card/UserSkinCard.vue";
-import CommonSnackbar from "../components/snackbar/CommonSnackbar.vue";
-import LoadUserSkinDialog from "../components/dialog/LoadUserSkinDialog.vue";
-import { get_error_msg } from "../error_msg";
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import UserSkinCard from "../components/card/UserSkinCard.vue";
+import LoadUserSkinDialog from "../components/dialog/LoadUserSkinDialog.vue";
+import { useSnackbar } from "@/composables/useSnackbar";
+import { pickPath } from "@/utils/dialog";
+import { get_error_msg } from "../error_msg";
+import type { AppSettings, UserSkinInfo } from "../schema";
+
 const { t } = useI18n();
+const { notify } = useSnackbar();
+
 const breadcrumbsItems = computed(() => [
   {
     title: t("app.nav_drawer.home"),
@@ -27,80 +31,83 @@ const breadcrumbsItems = computed(() => [
   },
 ]);
 
-const appSettings = ref<{
-  wt_root_path: string;
-  wt_setting_path: string;
-}>({} as any);
-
-const userSkins = ref<any>([]);
-
+const appSettings = ref<AppSettings>({} as AppSettings);
+const userSkins = ref<UserSkinInfo[]>([]);
 const showEmptyState = ref(false);
-
 const showConfirmSkinDialog = ref(false);
-
 const pathToLoad = ref("");
 const installLoading = ref(false);
 
-const snackbar = ref({
-  show: false,
-  message: "",
-  color: "success",
-});
+let unlistenDragDrop: (() => void) | null = null;
 
 onMounted(async () => {
-  appSettings.value = await invoke("get_app_config");
+  try {
+    appSettings.value = await invoke<AppSettings>("get_app_config");
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
   await loadUserSkins();
 
-  await listen("tauri://file-drop", async (event) => {
-    if (appSettings.value.wt_root_path == null) {
-      snackbar.value = {
-        show: true,
-        message: t("wt_skins.prepare_wt_root_path"),
-        color: "warning",
-      };
-      return;
-    }
+  try {
+    unlistenDragDrop = await listen<{ paths: string[] }>(
+      "tauri://drag-drop",
+      (event) => {
+        if (!appSettings.value.wt_root_path) {
+          notify(t("wt_skins.prepare_wt_root_path"), "warning");
+          return;
+        }
+        const dropped = event.payload.paths?.[0];
+        if (dropped) {
+          pathToLoad.value = dropped;
+        }
+      },
+    );
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
+});
 
-    let payload: string[] = event.payload as string[];
-    pathToLoad.value = payload[0];
-  });
+onUnmounted(() => {
+  unlistenDragDrop?.();
 });
 
 async function loadUserSkins() {
-  let wtInstallPath = appSettings.value.wt_root_path;
-  if (!wtInstallPath) {
+  if (!appSettings.value.wt_root_path) {
     showEmptyState.value = true;
+    userSkins.value = [];
     return;
   }
-
-  userSkins.value = await invoke("get_user_skins", {
-    wtInstallPath: wtInstallPath,
-  });
-  countTotalSize();
-  snackbar.value = {
-    show: true,
-    message: t("wt_skins.load_user_skins_success"),
-    color: "success",
-  };
+  showEmptyState.value = false;
+  try {
+    userSkins.value = await invoke<UserSkinInfo[]>("get_user_skins");
+    countTotalSize();
+    notify(t("wt_skins.load_user_skins_success"));
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
 }
 
 const deleteSkinDialog = ref({
   show: false,
-  data: {} as any,
+  data: {} as UserSkinInfo,
 });
 
-async function openDeleteSkinDialog(skin: any) {
+function openDeleteSkinDialog(skin: UserSkinInfo) {
   deleteSkinDialog.value = {
     show: true,
     data: skin,
   };
 }
 
-async function deleteSkin(skin_folder_path: string) {
-  await invoke("delete_folder", { path: skin_folder_path });
+async function deleteSkin(skinFolderPath: string) {
+  try {
+    await invoke("delete_folder", { path: skinFolderPath });
+  } catch (error) {
+    notify(get_error_msg(error), "error");
+  }
   deleteSkinDialog.value = {
     show: false,
-    data: {},
+    data: {} as UserSkinInfo,
   };
   await loadUserSkins();
 }
@@ -109,7 +116,7 @@ const sizeInStr = ref("");
 
 function countTotalSize() {
   let totalSize = 0;
-  userSkins.value.forEach((skin: any) => {
+  userSkins.value.forEach((skin) => {
     totalSize += skin.folder_size / 1024 / 1024;
   });
   if (totalSize > 1024) {
@@ -120,25 +127,19 @@ function countTotalSize() {
 }
 
 async function selectSkinPath(directory: boolean) {
-  let filters = [
+  const filters = [
     {
       name: t("wt_skins.file_type.zip_files"),
       extensions: ["zip", "7z"],
     },
     {
       name: t("wt_skins.file_type.all_files"),
-      extensions: [""],
+      extensions: ["*"],
     },
   ];
-  let selectedPath = await open({
-    directory: directory,
-    multiple: false,
-    filters: filters,
-  });
-  if (typeof selectedPath === "string") {
-    pathToLoad.value = selectedPath;
-  } else if (Array.isArray(selectedPath)) {
-    pathToLoad.value = selectedPath[0];
+  const path = await pickPath({ directory, filters });
+  if (path != null) {
+    pathToLoad.value = path;
   }
 }
 
@@ -150,30 +151,22 @@ async function startLoadSkin() {
     });
     await loadUserSkins();
     pathToLoad.value = "";
-    snackbar.value = {
-      show: true,
-      message: t("wt_skins.install_skin_success"),
-      color: "success",
-    };
+    notify(t("wt_skins.install_skin_success"));
   } catch (error) {
     pathToLoad.value = "";
-    snackbar.value = {
-      show: true,
-      message: get_error_msg(error),
-      color: "error",
-    };
+    notify(get_error_msg(error), "error");
   } finally {
     installLoading.value = false;
   }
 }
 
-watch(pathToLoad, async (newVal) => {
+watch(pathToLoad, (newVal) => {
   if (newVal) {
     showConfirmSkinDialog.value = true;
   }
 });
 
-watch(showConfirmSkinDialog, async (newVal) => {
+watch(showConfirmSkinDialog, (newVal) => {
   if (!newVal) {
     pathToLoad.value = "";
   }
@@ -182,12 +175,9 @@ watch(showConfirmSkinDialog, async (newVal) => {
 const page = ref(1);
 const search = shallowRef("");
 
-function filterUserSkins(value: string, query: string, _item?: any) {
+function filterUserSkins(value: string, query: string) {
   if (!query) return true;
-  if (value.toLowerCase().includes(query.toLowerCase())) {
-    return true;
-  }
-  return false;
+  return value.toLowerCase().includes(query.toLowerCase());
 }
 </script>
 
@@ -223,15 +213,15 @@ function filterUserSkins(value: string, query: string, _item?: any) {
       </v-col>
 
       <v-col cols="12">
-        <span class="text-h5">
+        <span class="text-headline-small">
           {{ t("wt_skins.install_skin") }}
         </span>
       </v-col>
-      <v-col cols="12" align="center">
+      <v-col cols="12">
         <v-card
           border="dashed"
           variant="outlined"
-          :disabled="appSettings.wt_root_path == null"
+          :disabled="!appSettings.wt_root_path"
         >
           <v-card-title>
             {{ t("wt_skins.select_skin") }}
@@ -256,7 +246,9 @@ function filterUserSkins(value: string, query: string, _item?: any) {
         </v-card>
       </v-col>
       <v-col cols="12">
-        <span class="text-h5">{{ t("wt_skins.loaded_skins") }}</span>
+        <span class="text-headline-small">{{
+          t("wt_skins.loaded_skins")
+        }}</span>
       </v-col>
       <v-col cols="12" v-show="showEmptyState">
         <v-empty-state
@@ -317,7 +309,7 @@ function filterUserSkins(value: string, query: string, _item?: any) {
             <v-row>
               <v-col v-for="(item, i) in items" :key="i" cols="auto" md="4">
                 <UserSkinCard
-                  :skinMetadata="item.raw"
+                  :skin-metadata="item.raw"
                   @delete-skin="openDeleteSkinDialog"
                 />
               </v-col>
@@ -361,7 +353,6 @@ function filterUserSkins(value: string, query: string, _item?: any) {
       </template>
     </v-card>
   </v-dialog>
-  <CommonSnackbar v-model="snackbar" />
   <LoadUserSkinDialog
     v-model="showConfirmSkinDialog"
     :skin-path="pathToLoad"

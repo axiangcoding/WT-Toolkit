@@ -2,11 +2,42 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+
+use log::{debug, warn};
 use walkdir::WalkDir;
 
-use log::warn;
+use crate::{app_state, ret_code::RetCode, tools, WrappedState};
 
-use crate::{ret_code::RetCode, tools, WrappedState};
+/// Kind of user content that lives inside the War Thunder installation directory.
+#[derive(Debug, Clone, Copy)]
+enum UserContentKind {
+    Skin,
+    Sight,
+}
+
+impl UserContentKind {
+    /// Folder inside the game directory that holds this kind of content.
+    fn folder_name(self) -> &'static str {
+        match self {
+            UserContentKind::Skin => "UserSkins",
+            UserContentKind::Sight => "UserSights",
+        }
+    }
+
+    fn install_failed(self) -> RetCode {
+        match self {
+            UserContentKind::Skin => RetCode::InstallUserSkinFailed,
+            UserContentKind::Sight => RetCode::InstallUserSightFailed,
+        }
+    }
+
+    fn list_failed(self) -> RetCode {
+        match self {
+            UserContentKind::Skin => RetCode::GetUserSkinsFailed,
+            UserContentKind::Sight => RetCode::GetUserSightsFailed,
+        }
+    }
+}
 
 #[tauri::command]
 pub fn auto_detected_wt_root_path() -> Result<String, RetCode> {
@@ -36,27 +67,28 @@ pub fn auto_detected_wt_root_path() -> Result<String, RetCode> {
 
     for path in paths_to_scan {
         if check_is_folder_contains_wt_launcher(&path) {
-            return Ok(path.to_str().unwrap().to_string());
+            return Ok(path.to_string_lossy().to_string());
         }
     }
-    return Err(RetCode::AutoDetectedWtRootPathFailed);
+    Err(RetCode::AutoDetectedWtRootPathFailed)
 }
 
 #[tauri::command]
 pub fn auto_detected_wt_setting_path() -> Result<String, RetCode> {
-    let user_profile = match std::env::var("USERPROFILE") {
-        Ok(val) => val,
-        Err(_) => return Err(RetCode::AutoDetectedWtSettingPathFailed),
-    };
-    let path = std::path::Path::new(&user_profile)
+    if !cfg!(target_os = "windows") {
+        return Err(RetCode::UnsupportedPlatform);
+    }
+    let user_profile =
+        std::env::var("USERPROFILE").map_err(|_| RetCode::AutoDetectedWtSettingPathFailed)?;
+    let path = Path::new(&user_profile)
         .join("Documents")
         .join("My Games")
         .join("WarThunder")
         .join("Saves");
     if path.exists() {
-        return Ok(path.to_str().unwrap().to_string());
+        return Ok(path.to_string_lossy().to_string());
     }
-    return Err(RetCode::AutoDetectedWtSettingPathFailed);
+    Err(RetCode::AutoDetectedWtSettingPathFailed)
 }
 
 #[tauri::command]
@@ -64,92 +96,7 @@ pub fn install_user_skin(
     skin_path: String,
     state: tauri::State<WrappedState>,
 ) -> Result<(), RetCode> {
-    let wt_root_path = state
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .config
-        .clone()
-        .wt_root_path
-        .unwrap();
-
-    let skin_pb = PathBuf::from(&skin_path);
-    if !skin_pb.exists() {
-        warn!("Skin path not exists: {:?}", skin_pb);
-        return Err(RetCode::InstallUserSkinFailed);
-    }
-    // 如果涂装文件夹不存在，则创建
-    let skin_base_path = Path::new(&wt_root_path).join("UserSkins");
-    if !skin_base_path.exists() {
-        warn!("Skin folder not found: {:?}", skin_base_path);
-        fs::create_dir_all(skin_base_path).unwrap();
-    }
-    // 首先检查path是路径还是文件夹
-    // 如果是文件夹，则判断文件夹下是否有.blk文件，如果有，则复制这个文件夹到 wt_install_path 下
-    if skin_pb.is_dir() {
-        if !check_is_folder_contains_blk_file(&skin_pb) {
-            warn!("Skin folder not contains blk file: {:?}", skin_pb);
-            return Err(RetCode::InstallUserSkinFailed);
-        }
-        let new_path = Path::new(&wt_root_path)
-            .join("UserSkins")
-            .join(skin_pb.file_name().unwrap());
-        if new_path.exists() {
-            warn!("Skin folder already exists: {:?}", new_path);
-            return Err(RetCode::InstallUserSkinFailed);
-        }
-        match tools::fs::copy_folder(&skin_pb, &new_path) {
-            Ok(_) => Ok(()),
-            Err(err) => {
-                warn!("Copy skin folder failed: {:?}", err);
-                Err(RetCode::InstallUserSkinFailed)
-            }
-        }
-    } else {
-        // 处理压缩文件
-        let temp_dir = tempfile::tempdir().unwrap();
-        let temp_path = temp_dir.path();
-
-        tools::fs::decompress_file(skin_pb.as_path(), temp_path).unwrap();
-
-        // 查找解压后的文件夹
-        let mut extracted_folder = None;
-        for entry in fs::read_dir(&temp_path).unwrap() {
-            let entry = entry.unwrap();
-            if entry.path().is_dir() {
-                extracted_folder = Some(entry.path());
-                break;
-            }
-        }
-
-        if let Some(extracted_folder) = extracted_folder {
-            if !check_is_folder_contains_blk_file(&extracted_folder) {
-                warn!(
-                    "Extracted folder not contains blk file: {:?}",
-                    extracted_folder
-                );
-                return Err(RetCode::InstallUserSkinFailed);
-            }
-            let new_path = Path::new(&wt_root_path)
-                .join("UserSkins")
-                .join(extracted_folder.file_name().unwrap());
-            if new_path.exists() {
-                warn!("Skin folder already exists: {:?}", new_path);
-                return Err(RetCode::InstallUserSkinFailed);
-            }
-            match tools::fs::copy_folder(&extracted_folder, &new_path) {
-                Ok(_) => Ok(()),
-                Err(err) => {
-                    warn!("Copy skin folder failed: {:?}", err);
-                    Err(RetCode::InstallUserSkinFailed)
-                }
-            }
-        } else {
-            warn!("Extracted folder not found");
-            Err(RetCode::InstallUserSkinFailed)
-        }
-    }
+    install_user_content(&skin_path, &state, UserContentKind::Skin)
 }
 
 #[tauri::command]
@@ -157,89 +104,96 @@ pub fn install_user_sight(
     sight_path: String,
     state: tauri::State<WrappedState>,
 ) -> Result<(), RetCode> {
-    let wt_root_path = state
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .config
-        .clone()
-        .wt_root_path
-        .unwrap();
+    install_user_content(&sight_path, &state, UserContentKind::Sight)
+}
 
-    let sight_pb = PathBuf::from(&sight_path);
-    if !sight_pb.exists() {
-        warn!("Sight path not exists: {:?}", sight_pb);
-        return Err(RetCode::InstallUserSightFailed);
+/// Install a user skin or sight from a folder or an archive (zip / 7z).
+///
+/// The source is copied into `<wt_root>/<UserSkins|UserSights>/<folder name>`;
+/// an existing folder is never overwritten.
+fn install_user_content(
+    source: &str,
+    state: &WrappedState,
+    kind: UserContentKind,
+) -> Result<(), RetCode> {
+    let fail = kind.install_failed();
+    let wt_root_path = app_state::wt_root_path(state)?;
+    let source_pb = PathBuf::from(source);
+    if !source_pb.exists() {
+        warn!("{:?} path not exists: {:?}", kind.folder_name(), source_pb);
+        return Err(fail);
     }
 
-    let sight_base_path = Path::new(&wt_root_path).join("UserSights");
-    if !sight_base_path.exists() {
-        fs::create_dir_all(sight_base_path).unwrap();
+    // 如果目标文件夹不存在，则创建
+    let base_path = wt_root_path.join(kind.folder_name());
+    if !base_path.exists() {
+        debug!(
+            "{:?} folder not found, creating: {:?}",
+            kind.folder_name(),
+            base_path
+        );
+        fs::create_dir_all(&base_path).map_err(|err| {
+            warn!("Create {:?} folder failed: {:?}", base_path, err);
+            fail
+        })?;
     }
 
-    if sight_pb.is_dir() {
-        if !check_is_folder_contains_blk_file(&sight_pb) {
-            warn!("Sight folder not contains blk file: {:?}", sight_pb);
-            return Err(RetCode::InstallUserSightFailed);
-        }
-        let new_path = Path::new(&wt_root_path)
-            .join("UserSights")
-            .join(sight_pb.file_name().unwrap());
-        if new_path.exists() {
-            warn!("Sight folder already exists: {:?}", new_path);
-            return Err(RetCode::InstallUserSightFailed);
-        }
-        match tools::fs::copy_folder(&sight_pb, &new_path) {
-            Ok(_) => Ok(()),
-            Err(err) => {
-                warn!("Copy sight folder failed: {:?}", err);
-                Err(RetCode::InstallUserSightFailed)
-            }
-        }
+    // 如果是文件夹，则判断文件夹下是否有 .blk 文件，如果有，则复制这个文件夹到游戏目录下
+    // `temp_dir` is declared here so the extraction directory lives until the copy is done.
+    let temp_dir;
+    let content_folder = if source_pb.is_dir() {
+        source_pb
     } else {
-        let temp_dir = tempfile::tempdir().unwrap();
-        let temp_path = temp_dir.path();
-
-        tools::fs::decompress_file(sight_pb.as_path(), temp_path).unwrap();
+        // 处理压缩文件
+        temp_dir = tempfile::tempdir().map_err(|err| {
+            warn!("Create temp dir failed: {:?}", err);
+            fail
+        })?;
+        tools::fs::decompress_file(&source_pb, temp_dir.path()).map_err(|err| {
+            warn!("Decompress {:?} failed: {}", source_pb, err);
+            fail
+        })?;
 
         // 查找解压后的文件夹
-        let mut extracted_folder = None;
-        for entry in fs::read_dir(&temp_path).unwrap() {
-            let entry = entry.unwrap();
-            if entry.path().is_dir() {
-                extracted_folder = Some(entry.path());
-                break;
+        let extracted_folder = fs::read_dir(temp_dir.path())
+            .map_err(|err| {
+                warn!("Read temp dir failed: {:?}", err);
+                fail
+            })?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|path| path.is_dir());
+        match extracted_folder {
+            Some(folder) => folder,
+            None => {
+                warn!("Extracted folder not found in {:?}", source_pb);
+                return Err(fail);
             }
         }
+    };
 
-        if let Some(extracted_folder) = extracted_folder {
-            if !check_is_folder_contains_blk_file(&extracted_folder) {
-                warn!(
-                    "Extracted folder not contains blk file: {:?}",
-                    extracted_folder
-                );
-                return Err(RetCode::InstallUserSightFailed);
-            }
-            let new_path = Path::new(&wt_root_path)
-                .join("UserSights")
-                .join(extracted_folder.file_name().unwrap());
-            if new_path.exists() {
-                warn!("Sight folder already exists: {:?}", new_path);
-                return Err(RetCode::InstallUserSightFailed);
-            }
-            match tools::fs::copy_folder(&extracted_folder, &new_path) {
-                Ok(_) => Ok(()),
-                Err(_err) => {
-                    warn!("Copy sight folder failed: {:?}", _err);
-                    Err(RetCode::InstallUserSightFailed)
-                }
-            }
-        } else {
-            warn!("Extracted folder not found");
-            Err(RetCode::InstallUserSightFailed)
-        }
+    if !check_is_folder_contains_blk_file(&content_folder) {
+        warn!("Folder not contains blk file: {:?}", content_folder);
+        return Err(fail);
     }
+
+    let folder_name = content_folder.file_name().ok_or_else(|| {
+        warn!("Folder has no name: {:?}", content_folder);
+        fail
+    })?;
+    let new_path = base_path.join(folder_name);
+    if new_path.exists() {
+        warn!("Folder already exists: {:?}", new_path);
+        return Err(fail);
+    }
+
+    tools::fs::copy_folder(&content_folder, &new_path).map_err(|err| {
+        warn!(
+            "Copy {:?} to {:?} failed: {:?}",
+            content_folder, new_path, err
+        );
+        fail
+    })
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -253,68 +207,22 @@ pub struct UserSkinInfo {
 
 #[tauri::command]
 pub fn get_user_skins(state: tauri::State<WrappedState>) -> Result<Vec<UserSkinInfo>, RetCode> {
-    let wt_root_path = state
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .config
-        .clone()
-        .wt_root_path
-        .unwrap();
-
-    let skin_base_path = Path::new(&wt_root_path).join("UserSkins");
-
-    if !skin_base_path.exists() {
-        warn!("UserSkins folder not found");
-        return Err(RetCode::GetUserSkinsFailed);
-    }
-    let mut infos = Vec::new();
-    for entry in WalkDir::new(&skin_base_path).min_depth(1).max_depth(10) {
-        let entry = entry.unwrap();
-        if entry.file_type().is_dir() {
-            let mut blk_files = Vec::new();
-            let mut resources = Vec::new();
-            for inner_entry in WalkDir::new(entry.path()).min_depth(1).max_depth(1) {
-                let inner_entry = inner_entry.unwrap();
-                if inner_entry.file_type().is_file() {
-                    if let Some(ext) = inner_entry.path().extension() {
-                        if ext == "blk" {
-                            blk_files.push(inner_entry);
-                        } else {
-                            resources.push(inner_entry.path().to_string_lossy().to_string());
-                        }
-                    }
-                }
-            }
-
-            if blk_files.len() > 0 {
-                let skin_base_path_str = skin_base_path.to_str().unwrap().to_string();
-                let vehicle_id = blk_files[0]
-                    .path()
-                    .file_stem()
-                    .unwrap()
-                    .to_string_lossy()
-                    .to_string();
-                let skin_name = entry
-                    .path()
-                    .strip_prefix(&skin_base_path_str)
-                    .unwrap()
-                    .to_string_lossy()
-                    .to_string();
-                let full_path = entry.path().to_string_lossy().to_string();
-                let folder_size = fs_extra::dir::get_size(entry.path()).unwrap();
-                infos.push(UserSkinInfo {
-                    vehicle_id,
-                    skin_name,
-                    full_path,
-                    resources,
-                    folder_size,
-                });
-            }
-        }
-    }
-    Ok(infos)
+    let wt_root_path = app_state::wt_root_path(&state)?;
+    let folders = scan_user_content(UserContentKind::Skin, &wt_root_path)?;
+    Ok(folders
+        .into_iter()
+        .map(|folder| UserSkinInfo {
+            vehicle_id: folder
+                .blk_files
+                .first()
+                .map(|path| file_stem(path))
+                .unwrap_or_default(),
+            skin_name: folder.relative_path,
+            full_path: folder.full_path,
+            resources: folder.resources,
+            folder_size: folder.folder_size,
+        })
+        .collect())
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -328,72 +236,108 @@ pub struct UserSightInfo {
 
 #[tauri::command]
 pub fn get_user_sights(state: tauri::State<WrappedState>) -> Result<Vec<UserSightInfo>, RetCode> {
-    let wt_root_path = state
-        .lock()
-        .unwrap()
-        .as_ref()
-        .unwrap()
-        .config
-        .clone()
-        .wt_root_path
-        .unwrap();
+    let wt_root_path = app_state::wt_root_path(&state)?;
+    let folders = scan_user_content(UserContentKind::Sight, &wt_root_path)?;
+    Ok(folders
+        .into_iter()
+        .map(|folder| UserSightInfo {
+            vehicle_id: file_stem(Path::new(&folder.full_path)),
+            folder_name: folder.relative_path,
+            full_path: folder.full_path,
+            sight_names: folder
+                .blk_files
+                .iter()
+                .map(|path| file_stem(path))
+                .collect(),
+            folder_size: folder.folder_size,
+        })
+        .collect())
+}
 
-    let skin_base_path = Path::new(&wt_root_path).join("UserSights");
+/// One installed user content folder that contains at least one `.blk` file.
+struct UserContentFolder {
+    /// Path relative to the content base folder, e.g. `vehicle_a/sub`.
+    relative_path: String,
+    full_path: String,
+    blk_files: Vec<PathBuf>,
+    resources: Vec<String>,
+    folder_size: u64,
+}
 
-    if !skin_base_path.exists() {
-        warn!("UserSights folder not found");
-        return Err(RetCode::GetUserSightsFailed);
+/// Walk the user content folder and collect every directory that directly
+/// contains at least one `.blk` file.
+fn scan_user_content(
+    kind: UserContentKind,
+    wt_root_path: &Path,
+) -> Result<Vec<UserContentFolder>, RetCode> {
+    let fail = kind.list_failed();
+    let base_path = wt_root_path.join(kind.folder_name());
+    if !base_path.exists() {
+        warn!("{:?} folder not found: {:?}", kind.folder_name(), base_path);
+        return Err(fail);
     }
-    let mut infos = Vec::new();
-    for entry in WalkDir::new(&skin_base_path).min_depth(1).max_depth(10) {
-        let entry = entry.unwrap();
-        if entry.file_type().is_dir() {
-            let mut sight_names = Vec::new();
-            for inner_entry in WalkDir::new(entry.path()).min_depth(1).max_depth(1) {
-                let inner_entry = inner_entry.unwrap();
-                if inner_entry.file_type().is_file() {
-                    if let Some(ext) = inner_entry.path().extension() {
-                        if ext == "blk" {
-                            sight_names.push(
-                                inner_entry
-                                    .path()
-                                    .file_stem()
-                                    .unwrap()
-                                    .to_string_lossy()
-                                    .to_string(),
-                            );
-                        }
-                    }
-                }
-            }
 
-            if sight_names.len() > 0 {
-                let skin_base_path_str = skin_base_path.to_str().unwrap().to_string();
-                let vehicle_id = entry
-                    .path()
-                    .file_stem()
-                    .unwrap()
-                    .to_string_lossy()
-                    .to_string();
-                let folder_name = entry
-                    .path()
-                    .strip_prefix(&skin_base_path_str)
-                    .unwrap()
-                    .to_string_lossy()
-                    .to_string();
-                let full_path = entry.path().to_string_lossy().to_string();
-                let folder_size = fs_extra::dir::get_size(entry.path()).unwrap();
-                infos.push(UserSightInfo {
-                    vehicle_id,
-                    folder_name,
-                    full_path,
-                    sight_names,
-                    folder_size,
-                });
+    let mut folders = Vec::new();
+    // Unreadable entries are skipped instead of aborting the whole listing.
+    for entry in WalkDir::new(&base_path)
+        .min_depth(1)
+        .max_depth(10)
+        .into_iter()
+        .filter_map(Result::ok)
+    {
+        if !entry.file_type().is_dir() {
+            continue;
+        }
+
+        let mut blk_files = Vec::new();
+        let mut resources = Vec::new();
+        for inner_entry in WalkDir::new(entry.path())
+            .min_depth(1)
+            .max_depth(1)
+            .into_iter()
+            .filter_map(Result::ok)
+        {
+            if !inner_entry.file_type().is_file() {
+                continue;
+            }
+            match inner_entry.path().extension() {
+                Some(ext) if ext == "blk" => blk_files.push(inner_entry.path().to_path_buf()),
+                Some(_) => resources.push(inner_entry.path().to_string_lossy().to_string()),
+                None => {}
             }
         }
+
+        if blk_files.is_empty() {
+            continue;
+        }
+
+        let relative_path = entry
+            .path()
+            .strip_prefix(&base_path)
+            .unwrap_or(entry.path())
+            .to_string_lossy()
+            .to_string();
+        let full_path = entry.path().to_string_lossy().to_string();
+        let folder_size = fs_extra::dir::get_size(entry.path()).unwrap_or_else(|err| {
+            warn!("Get size of {:?} failed: {:?}", entry.path(), err);
+            0
+        });
+
+        folders.push(UserContentFolder {
+            relative_path,
+            full_path,
+            blk_files,
+            resources,
+            folder_size,
+        });
     }
-    Ok(infos)
+    Ok(folders)
+}
+
+fn file_stem(path: &Path) -> String {
+    path.file_stem()
+        .map(|stem| stem.to_string_lossy().to_string())
+        .unwrap_or_default()
 }
 
 // Check if the folder contains the War Thunder launcher
@@ -405,7 +349,7 @@ fn check_is_folder_contains_wt_launcher(path: &Path) -> bool {
     if !path.is_dir() {
         return false;
     }
-    let launcher_names = vec!["launcher.exe"];
+    let launcher_names = ["launcher.exe"];
 
     for name in launcher_names {
         let launcher_path = path.join(name);
@@ -413,18 +357,20 @@ fn check_is_folder_contains_wt_launcher(path: &Path) -> bool {
             return true;
         }
     }
-    return false;
+    false
 }
 
-fn check_is_folder_contains_blk_file(path: &PathBuf) -> bool {
+fn check_is_folder_contains_blk_file(path: &Path) -> bool {
     if !path.exists() {
         return false;
     }
     if !path.is_dir() {
         return false;
     }
-    for entry in fs::read_dir(path).unwrap() {
-        let entry = entry.unwrap();
+    let Ok(entries) = fs::read_dir(path) else {
+        return false;
+    };
+    for entry in entries.filter_map(Result::ok) {
         let path = entry.path();
         if path.is_file() {
             if let Some(ext) = path.extension() {
@@ -434,5 +380,5 @@ fn check_is_folder_contains_blk_file(path: &PathBuf) -> bool {
             }
         }
     }
-    return false;
+    false
 }

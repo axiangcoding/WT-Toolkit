@@ -1,124 +1,144 @@
 <script setup lang="ts">
-import { invoke } from "@tauri-apps/api";
-import { ref } from "vue";
-import { CmdResult } from "../../schema";
-import { open } from "@tauri-apps/api/dialog";
+import { reactive, watch } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { useSnackbar } from "@/composables/useSnackbar";
+import { useWtExtCli } from "@/composables/useWtExtCli";
+import { pickPath, pickSavePath } from "@/utils/dialog";
+import { showInFolder } from "@/utils/folder";
+import {
+  RAW_BLK_FORMATS,
+  buildHelpArgs,
+  buildUnpackRawBlkArgs,
+  rawBlkOutputExtension,
+  replaceExtension,
+} from "@/utils/wt_ext_cli";
+import CmdCard from "./CmdCard.vue";
+
 const { t } = useI18n();
-const cmdOutput = ref<CmdResult>({} as any);
+const { notify } = useSnackbar();
+const { cmdOutput, loading, exec, cleanOutput } = useWtExtCli();
 
-const cmdArgs = ref<{
-  inputDir: string;
-  outputDir: string;
-  format: string;
-  help: boolean;
-}>({} as any);
+const cmdArgs = reactive({
+  inputFile: null as string | null,
+  outputFile: null as string | null,
+  format: null as (typeof RAW_BLK_FORMATS)[number] | null,
+  nameMap: null as string | null,
+  dictionary: null as string | null,
+  help: false as boolean | null,
+});
 
-async function exec() {
-  let args = ["unpack_raw_blk"];
-  if (cmdArgs.value.inputDir) {
-    args.push("--input_dir", cmdArgs.value.inputDir);
+// The output path follows the input file and the format until the user picks one.
+let outputPickedByUser = false;
+
+function suggestedOutput(): string | null {
+  if (!cmdArgs.inputFile) {
+    return null;
   }
-  if (cmdArgs.value.outputDir) {
-    args.push("--output_dir", cmdArgs.value.outputDir);
-  }
-  if (cmdArgs.value.format) {
-    args.push("--format", cmdArgs.value.format);
-  }
-  if (cmdArgs.value.help) {
-    args.push("--help");
-  }
-  loading.value = true;
-  cmdOutput.value = await invoke("exec_wt_ext_cli", { args: args });
-  loading.value = false;
+  return replaceExtension(
+    cmdArgs.inputFile,
+    rawBlkOutputExtension(cmdArgs.format),
+  );
 }
 
-async function cleanOutput() {
-  cmdOutput.value = {} as any;
-}
+watch(
+  () => cmdArgs.format,
+  () => {
+    if (!outputPickedByUser) {
+      cmdArgs.outputFile = suggestedOutput();
+    }
+  },
+);
 
-async function selectPath() {
-  let selectedPath = await open({
-    directory: true,
-    multiple: false,
+async function run() {
+  if (cmdArgs.help) {
+    await exec(buildHelpArgs("unpack_raw_blk"));
+    return;
+  }
+  await exec(buildUnpackRawBlkArgs(cmdArgs), {
+    stdoutFile: cmdArgs.outputFile,
   });
-  return selectedPath;
 }
 
-async function selectFile() {
-  let selectedPath = await open({
+async function selectInputFile() {
+  const path = await pickPath({
     directory: false,
-    multiple: false,
+    filters: [{ name: "BLK", extensions: ["blk"] }],
   });
-  return selectedPath;
-}
-
-async function selectInputDir() {
-  let selectedPath = await selectFile();
-  if (selectedPath != null) {
-    if (typeof selectedPath == "string") {
-      cmdArgs.value.inputDir = selectedPath;
-    } else {
-      cmdArgs.value.inputDir = selectedPath[0];
-    }
+  if (path != null) {
+    cmdArgs.inputFile = path;
+    outputPickedByUser = false;
+    cmdArgs.outputFile = suggestedOutput();
   }
 }
 
-async function selectOutputDir() {
-  let selectedPath = await selectPath();
-  if (selectedPath != null) {
-    if (typeof selectedPath == "string") {
-      cmdArgs.value.outputDir = selectedPath;
-    } else {
-      cmdArgs.value.outputDir = selectedPath[0];
-    }
+async function selectOutputFile() {
+  const path = await pickSavePath(suggestedOutput() ?? undefined);
+  if (path != null) {
+    cmdArgs.outputFile = path;
+    outputPickedByUser = true;
   }
 }
 
-async function showOutputDir() {
-  await invoke("show_folder", { path: cmdArgs.value.outputDir });
+async function selectNameMap() {
+  const path = await pickPath({ directory: false });
+  if (path != null) {
+    cmdArgs.nameMap = path;
+  }
 }
 
-const loading = ref(false);
+async function selectDictionary() {
+  const path = await pickPath({ directory: false });
+  if (path != null) {
+    cmdArgs.dictionary = path;
+  }
+}
+
+async function showOutput() {
+  if (!cmdArgs.outputFile) {
+    return;
+  }
+  const error = await showInFolder(cmdArgs.outputFile);
+  if (error) {
+    notify(error, "error");
+  }
+}
 </script>
 
 <template>
-  <v-list>
-    <v-list-item>
-      <v-list-item-title>
-        {{ t("wt_ext_cli.cmd_card.label.command") }}
-      </v-list-item-title>
-      <v-chip color="primary">wt-ext-cli unpack_raw_blk</v-chip>
-    </v-list-item>
-    <v-list-item>
-      <v-list-item-title>
-        {{ t("wt_ext_cli.cmd_card.label.description") }}
-      </v-list-item-title>
-      {{ t("wt_ext_cli.cmd_card.unpack_raw_blk.description") }}
-    </v-list-item>
-    <v-list-item>
-      <v-list-item-title>
-        {{ t("wt_ext_cli.cmd_card.label.args") }}</v-list-item-title
-      >
+  <CmdCard
+    command="wt_ext_cli unpack_raw_blk"
+    :description="t('wt_ext_cli.cmd_card.unpack_raw_blk.description')"
+    can-show-output
+    :show-output-disabled="!cmdArgs.outputFile"
+    :execute-disabled="
+      !cmdArgs.help && (!cmdArgs.inputFile || !cmdArgs.outputFile)
+    "
+    :cmd-output="cmdOutput"
+    :loading="loading"
+    @execute="run"
+    @clean="cleanOutput"
+    @show-output="showOutput"
+  >
+    <template #args>
       <v-container>
-        <v-row dense>
+        <v-row density="compact">
           <v-col cols="6">
             <v-text-field
-              :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.input_dir_label')"
-              append-inner-icon="mdi-folder"
-              v-model="cmdArgs.inputDir"
-              @click:append-inner="selectInputDir"
+              :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.input_file_label')"
+              append-inner-icon="mdi-file"
+              v-model="cmdArgs.inputFile"
+              @click:append-inner="selectInputFile"
               clearable
             >
             </v-text-field>
           </v-col>
           <v-col cols="6">
             <v-text-field
-              :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.output_dir_label')"
-              append-inner-icon="mdi-folder"
-              v-model="cmdArgs.outputDir"
-              @click:append-inner="selectOutputDir"
+              :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.output_file_label')"
+              append-inner-icon="mdi-file"
+              v-model="cmdArgs.outputFile"
+              @click:append-inner="selectOutputFile"
               clearable
             >
             </v-text-field>
@@ -127,7 +147,7 @@ const loading = ref(false);
             <v-select
               clearable
               :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.format_label')"
-              :items="['Json', 'BlkText']"
+              :items="RAW_BLK_FORMATS"
               v-model="cmdArgs.format"
             ></v-select>
           </v-col>
@@ -138,60 +158,30 @@ const loading = ref(false);
               color="primary"
             ></v-switch>
           </v-col>
+          <v-col cols="6">
+            <v-text-field
+              :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.name_map_label')"
+              append-inner-icon="mdi-file"
+              v-model="cmdArgs.nameMap"
+              @click:append-inner="selectNameMap"
+              clearable
+            >
+            </v-text-field>
+          </v-col>
+          <v-col cols="6">
+            <v-text-field
+              :label="t('wt_ext_cli.cmd_card.unpack_raw_blk.dictionary_label')"
+              append-inner-icon="mdi-file"
+              v-model="cmdArgs.dictionary"
+              @click:append-inner="selectDictionary"
+              clearable
+            >
+            </v-text-field>
+          </v-col>
         </v-row>
       </v-container>
-    </v-list-item>
-  </v-list>
-  <div class="d-flex ga-2">
-    <v-btn color="primary" @click="exec">
-      {{ t("wt_ext_cli.cmd_card.button.execute") }}
-    </v-btn>
-    <v-btn color="warning" @click="cleanOutput">
-      {{ t("wt_ext_cli.cmd_card.button.clean_output") }}
-    </v-btn>
-    <v-btn color="info" @click="showOutputDir" :disabled="!cmdArgs.outputDir">
-      {{ t("wt_ext_cli.cmd_card.button.show_output_dir") }}
-    </v-btn>
-  </div>
-
-  <v-divider class="my-3"></v-divider>
-
-  <v-list>
-    <v-list-item>
-      <v-list-item-title>
-        {{ t("wt_ext_cli.cmd_card.label.exec_result") }}
-      </v-list-item-title>
-      <v-chip
-        variant="elevated"
-        color="success"
-        v-if="cmdOutput.code != null && cmdOutput.code == 0"
-      >
-        {{ t("wt_ext_cli.cmd_card.label.exec_success") }}
-      </v-chip>
-      <v-chip
-        variant="elevated"
-        color="error"
-        v-if="cmdOutput.code != null && cmdOutput.code != 0"
-      >
-        {{ t("wt_ext_cli.cmd_card.label.exec_error") }}
-      </v-chip>
-      <v-progress-linear
-        v-if="loading"
-        color="primary"
-        indeterminate
-        striped
-        height="10"
-      ></v-progress-linear>
-    </v-list-item>
-    <v-list-item>
-      <v-list-item-title>
-        {{ t("wt_ext_cli.cmd_card.label.console_output") }}
-      </v-list-item-title>
-      <v-code class="console-box border-success">
-        {{ cmdOutput.stdout ? cmdOutput.stdout : cmdOutput.stderr }}
-      </v-code>
-    </v-list-item>
-  </v-list>
+    </template>
+  </CmdCard>
 </template>
 
 <style scoped></style>

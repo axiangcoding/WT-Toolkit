@@ -1,7 +1,7 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{fs::File, sync::Mutex};
+use std::{fs::File, path::Path, sync::Mutex};
 
 use config::AppConfig;
 use log::{info, LevelFilter};
@@ -21,6 +21,7 @@ mod tools {
     pub mod fs;
 }
 
+mod app_state;
 mod config;
 mod ret_code;
 
@@ -31,37 +32,50 @@ pub struct MyState {
     config: AppConfig,
 }
 
+fn init_logger(log_file: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    CombinedLogger::init(vec![
+        TermLogger::new(
+            LevelFilter::Debug,
+            Config::default(),
+            TerminalMode::Mixed,
+            ColorChoice::Auto,
+        ),
+        WriteLogger::new(
+            LevelFilter::Info,
+            Config::default(),
+            File::create(log_file)?,
+        ),
+    ])?;
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            let app_config_dir = app.path_resolver().app_config_dir().unwrap();
-            let app_log_dir = app.path_resolver().app_log_dir().unwrap();
+            let app_config_dir = app.path().app_config_dir()?;
+            let app_log_dir = app.path().app_log_dir()?;
             let log_file = app_log_dir.join("app.log");
 
             if !app_log_dir.exists() {
-                std::fs::create_dir_all(&app_log_dir).unwrap();
+                std::fs::create_dir_all(&app_log_dir)?;
             }
 
-            CombinedLogger::init(vec![
-                TermLogger::new(
-                    LevelFilter::Debug,
-                    Config::default(),
-                    TerminalMode::Mixed,
-                    ColorChoice::Auto,
-                ),
-                WriteLogger::new(
-                    LevelFilter::Info,
-                    Config::default(),
-                    File::create(log_file).unwrap(),
-                ),
-            ])
-            .unwrap();
+            // Logging must never keep the application from starting.
+            if let Err(err) = init_logger(&log_file) {
+                eprintln!("failed to initialize logger: {err}");
+            }
 
-            config::check_and_create_config_file(&app_config_dir).unwrap();
+            config::check_and_create_config_file(&app_config_dir)?;
+            let config = config::get_config(&app_config_dir)?;
 
-            app.manage(Mutex::new(Some(MyState {
-                config: config::get_config(&app_config_dir).unwrap(),
-            })));
+            info!("config dir: {:?}", app_config_dir);
+            info!("log dir: {:?}", app_log_dir);
+
+            app.manage(Mutex::new(Some(MyState { config })));
 
             Ok(())
         })
@@ -83,5 +97,4 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
-    info!("Tauri application started successfully")
 }
