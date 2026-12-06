@@ -56,6 +56,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Tauri CLI 2.13 reads the signing key from TAURI_SIGNING_PRIVATE_KEY;
+          # TAURI_PRIVATE_KEY is kept for tauri-action and older CLIs.
           TAURI_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
         with:
           args: ${{ matrix.args }}
