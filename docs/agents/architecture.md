@@ -108,9 +108,10 @@ shows up as missing styles or a blank page - run the app, do not only build it.
 
 ### Bootstrap and shell
 
-- `main.ts` creates Vuetify with the `md3` blueprint and forces the light theme
-  (Vuetify 4 follows the system theme by default), then installs the router and
-  i18n.
+- `main.ts` creates Vuetify with the `md3` blueprint and the `system` theme, so
+  the UI is light or dark following the operating system, then installs the
+  router and i18n. Colours must therefore come from the theme (`surface`,
+  `primary`, ...) and never be hard-coded.
 - `App.vue` renders the app bar, the navigation drawer, the router view, the
   single global `CommonSnackbar`, `BugReportDialog` and `UpdateDialog`. It
   loads the saved language and starts the update check.

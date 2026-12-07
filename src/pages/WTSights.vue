@@ -282,7 +282,7 @@ async function startLoadSight() {
           :sort-by="[{ key: 'vehicle_id', order: 'asc' }]"
         >
           <template v-slot:header>
-            <v-toolbar color="white">
+            <v-toolbar color="surface">
               <v-chip> {{ t("wt_sight.total_space") }} {{ sizeInStr }} </v-chip>
 
               <v-spacer></v-spacer>

@@ -14,9 +14,9 @@ import i18n from "./i18n";
 
 const vuetify = createVuetify({
   blueprint: md3,
-  // Vuetify 4 follows the system theme by default; this UI is designed for light.
+  // Follow the system light / dark preference, so colours must stay theme-aware.
   theme: {
-    defaultTheme: "light",
+    defaultTheme: "system",
   },
 });
 

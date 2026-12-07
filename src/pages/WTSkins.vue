@@ -282,7 +282,7 @@ function filterUserSkins(value: string, query: string) {
           :sort-by="[{ key: 'vehicle_id', order: 'desc' }]"
         >
           <template v-slot:header>
-            <v-toolbar color="white">
+            <v-toolbar color="surface">
               <v-chip> {{ t("wt_skins.total_space") }} {{ sizeInStr }} </v-chip>
 
               <v-spacer></v-spacer>

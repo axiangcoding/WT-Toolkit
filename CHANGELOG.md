@@ -18,6 +18,16 @@ For version before v0.0.6, the change log is not available.
 
 -->
 
+## [Unreleased]
+
+### Added
+
+- Dark mode: the interface follows the light / dark appearance setting of the operating system
+
+### Changed
+
+- The toolbars on the user skins and user sights pages use the theme surface colour instead of a fixed white background
+
 ## [v0.2.0] - 2026-12-06
 
 ### Added
