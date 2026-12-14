@@ -32,7 +32,7 @@
   "devDependencies": {
     "@mdi/font": "^7.4.47",
     "@tauri-apps/cli": "^2.13.0",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "@vitejs/plugin-vue": "^6.1.1",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
